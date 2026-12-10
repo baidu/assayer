@@ -1,0 +1,28 @@
+{
+  "name": "assayer",
+  "license": "Apache-2.0",
+  "private": true,
+  "packageManager": "pnpm@8.10.2",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "build": "pnpm -r --filter './packages/*' build",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "evo": "pnpm --filter @assayer/orchestrator-cli exec evo",
+    "console": "pnpm --filter @assayer/report-console start",
+    "console:web": "pnpm --filter @assayer/console-web dev",
+    "build:web": "pnpm --filter @assayer/console-web build"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.3",
+    "@types/node": "^22.7.5",
+    "tsx": "^4.19.1",
+    "vitest": "^4.1.12",
+    "vite": "^6.4.5",
+    "eslint": "^9.39.5",
+    "@eslint/js": "^9.39.5",
+    "typescript-eslint": "^8.72.1",
+    "eslint-plugin-import-x": "^4.17.1",
+    "eslint-import-resolver-typescript": "^4.4.5"
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "name": "image",
+  "kind": "artifact",
+  "title": "Images (image editing, LLM-judge looks at the image)",
+  "caseIdField": "id",
+  "caseSchema": [
+    {
+      "id": "image",
+      "label": "Original image path (optional; generate from the brief if absent)",
+      "type": "path",
+      "required": false
+    },
+    {
+      "id": "brief",
+      "label": "Edit request",
+      "type": "string",
+      "required": true
+    }
+  ],
+  "evaluate": "artifact",
+  "judge": {
+    "kind": "llm",
+    "k": 1
+  },
+  "fitness": {
+    "kind": "score",
+    "misreleasePenalty": 1
+  },
+  "lintWords": [],
+  "seed": "seed.iter.json",
+  "resumerHints": "resumer-topic.md"
+}

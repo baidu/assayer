@@ -1,0 +1,32 @@
+{
+  "name": "srmetric",
+  "kind": "artifact",
+  "title": "Images (4x super-resolution of real-world images, scored by PSNR / SSIM against a bicubic-upscale baseline; dataset DRealSR)",
+  "caseIdField": "id",
+  "caseSchema": [
+    {
+      "id": "image",
+      "label": "Original image path (optional; generate from the brief if absent)",
+      "type": "path",
+      "required": false
+    },
+    {
+      "id": "brief",
+      "label": "Edit request",
+      "type": "string",
+      "required": true
+    }
+  ],
+  "evaluate": "artifact",
+  "judge": {
+    "kind": "script",
+    "k": 1
+  },
+  "fitness": {
+    "kind": "score",
+    "misreleasePenalty": 1
+  },
+  "lintWords": [],
+  "seed": "seed.iter.json",
+  "resumerHints": "resumer-topic.md"
+}

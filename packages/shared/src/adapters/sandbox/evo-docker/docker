@@ -1,0 +1,10 @@
+#!/bin/bash
+# agent 命名空间里 `docker` 命令的替身。
+# 隔离环境会把这个目录放到 PATH 最前,并把原生 docker 二进制/socket 盖住;
+# agent 调 `docker ...`(Touchstone prompt 里全是 docker exec)时经这里转到 evo-docker。
+# 宿主侧 PATH 若也含本目录:没有 EVO_DOCKER_BROKER 时仍走原生 docker,不改变宿主行为。
+if [ -n "$EVO_DOCKER_BROKER" ]; then
+  exec "$(dirname "$0")/evo-docker" "$@"
+else
+  exec "${EVO_REAL_DOCKER:-/usr/bin/docker}" "$@"
+fi

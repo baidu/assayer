@@ -1,0 +1,923 @@
+/* 单页工作台布局:左栏(项目/issue)| 中间(进度 + 对话 / 表单)| 右栏(产物,可开合)。 */
+
+.ws {
+    display: flex;
+    height: 100vh;
+    overflow: hidden;
+}
+
+.ws-center {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: auto;
+}
+
+.ws-pad {
+    padding: 24px;
+}
+
+/* ── 分栏拖拽把手 ── */
+/* 无可见宽度,用 ::after 撑出一条中线;命中区 5px 够好点,悬停/拖动时高亮 */
+.ws-resizer {
+    flex: none;
+    position: relative;
+    width: 5px;
+    margin-left: -3px;
+    margin-right: -2px;
+    z-index: 2;
+    cursor: col-resize;
+    touch-action: none;
+}
+
+.ws-resizer::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 50%;
+    width: 1px;
+    background: transparent;
+    transition: background 120ms var(--ease);
+}
+
+.ws-resizer:hover::after,
+.ws-resizer:focus-visible::after,
+body.is-resizing .ws-resizer::after {
+    background: var(--accent);
+}
+
+.ws-resizer:focus-visible {
+    outline: none;
+}
+
+/* 拖动期间别让文本选中、指针变成 I 形 */
+body.is-resizing {
+    cursor: col-resize;
+    user-select: none;
+}
+
+/* ── 左栏 ── */
+.ws-side {
+    flex: none;
+    width: 264px;
+    display: flex;
+    flex-direction: column;
+    background: var(--side-bg);
+    border-right: 1px solid var(--border);
+}
+
+.side-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 12px 12px 16px;
+}
+
+.side-brand {
+    font-weight: 600;
+    font-size: var(--fs-base);
+    letter-spacing: -0.01em;
+    color: var(--text);
+}
+
+.side-brand:hover {
+    text-decoration: none;
+}
+
+.side-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 0 8px 12px;
+}
+
+.side-empty {
+    padding: 4px 10px;
+    font-size: var(--fs-sm);
+    color: var(--text-3);
+    list-style: none;
+}
+
+.side-project + .side-project {
+    margin-top: 2px;
+}
+
+.side-prow {
+    display: flex;
+    align-items: center;
+    padding-right: 2px;
+    border-radius: var(--r-sm);
+    transition: background-color var(--t-1) var(--ease);
+}
+
+.side-prow:hover {
+    background: var(--row-hover);
+}
+
+.side-prow.on {
+    background: var(--row-on);
+}
+
+/* 行内操作:悬停或键盘进入这一行时一起出现;触屏没有悬停,常驻显示 */
+.side-prow .hover-only {
+    width: 24px;
+    height: 24px;
+    opacity: 0;
+    transition:
+        opacity var(--t-2) var(--ease),
+        background-color var(--t-1) var(--ease);
+}
+
+.side-prow:hover .hover-only,
+.side-prow.on .hover-only,
+.side-prow:focus-within .hover-only {
+    opacity: 1;
+}
+
+@media (hover: none) {
+    .side-prow .hover-only {
+        opacity: 1;
+    }
+}
+
+.side-fold {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 8px;
+    font: inherit;
+    font-size: var(--fs-md);
+    font-weight: 500;
+    color: var(--text);
+    background: none;
+    border: 0;
+    border-radius: var(--r-sm);
+    cursor: pointer;
+    text-align: left;
+}
+
+.side-fold:focus-visible {
+    outline-offset: -2px;
+}
+
+.side-fold .chev {
+    flex: none;
+    color: var(--text-3);
+    transition: transform var(--t-2) var(--ease);
+}
+
+.side-project.open .chev {
+    transform: rotate(90deg);
+}
+
+/* 展开收起:grid 行高 0fr ↔ 1fr,内容高度不用写死;收起后 visibility:hidden,里面的链接不会被 Tab 到 */
+.side-collapse {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 0fr;
+    transition: grid-template-rows var(--t-3) var(--ease-sheet);
+}
+
+.side-project.open .side-collapse {
+    grid-template-rows: 1fr;
+}
+
+.side-collapse > ul {
+    min-height: 0;
+    overflow: hidden;
+    overflow: clip;
+    opacity: 0;
+    visibility: hidden;
+    transition:
+        opacity var(--t-2) var(--ease),
+        visibility 0s linear var(--t-3);
+}
+
+.side-project.open .side-collapse > ul {
+    opacity: 1;
+    visibility: visible;
+    transition:
+        opacity var(--t-3) var(--ease) 40ms,
+        visibility 0s;
+}
+
+.side-pname,
+.side-ititle {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.side-issues {
+    margin: 0;
+    padding: 2px 0 6px;
+    list-style: none;
+}
+
+.side-issue {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 8px 5px 26px;
+    font-size: var(--fs-md);
+    color: var(--text-2);
+    border-radius: var(--r-sm);
+    transition:
+        background-color var(--t-1) var(--ease),
+        color var(--t-1) var(--ease);
+}
+
+.side-issue:hover {
+    background: var(--row-hover);
+    text-decoration: none;
+}
+
+.side-issue.on {
+    color: var(--text);
+    font-weight: 500;
+    background: var(--row-on);
+}
+
+/* 当前 issue 下展开了会话列表时,底色只给当前会话;issue 行只保留加粗,表示"在这个任务里" */
+li:has(> .side-sessions) > .side-issue.on {
+    background: none;
+}
+
+li:has(> .side-sessions) > .side-issue.on:hover {
+    background: var(--row-hover);
+}
+
+.side-issue:focus-visible {
+    outline-offset: -2px;
+}
+
+.side-ititle {
+    flex: 1;
+    min-width: 0;
+}
+
+.side-time {
+    flex: none;
+    font-size: var(--fs-xs);
+    color: var(--text-3);
+    font-variant-numeric: tabular-nums;
+}
+
+/* 第三级:当前 issue 下的分析会话。比 issue 行再缩进一级、字号小一档,选中只换底色不加粗(底色与 issue 选中同档) */
+.side-sessions {
+    margin: 1px 0 4px;
+    padding: 0;
+    list-style: none;
+}
+
+.side-sess {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 8px 3px 42px;
+    font-size: var(--fs-sm);
+    color: var(--text-3);
+    border-radius: var(--r-sm);
+    transition:
+        background-color var(--t-1) var(--ease),
+        color var(--t-1) var(--ease);
+}
+
+.side-sess:hover {
+    color: var(--text-2);
+    background: var(--row-hover);
+    text-decoration: none;
+}
+
+.side-sess.on {
+    color: var(--text);
+    background: var(--row-on);
+}
+
+.side-sess:focus-visible {
+    outline-offset: -2px;
+}
+
+.side-sess svg {
+    flex: none;
+}
+
+/* 会话行的删除按钮:叠在行右侧,悬停 / 当前行 / 键盘聚焦时出现并盖住时间;触屏常驻 */
+.side-sess-row {
+    position: relative;
+}
+
+.side-sess-del {
+    position: absolute;
+    top: 50%;
+    right: 4px;
+    width: 20px;
+    height: 20px;
+    opacity: 0;
+    transform: translateY(-50%);
+    transition:
+        opacity var(--t-2) var(--ease),
+        background-color var(--t-1) var(--ease);
+}
+
+.side-sess-row:hover .side-sess-del,
+.side-sess-row:focus-within .side-sess-del {
+    opacity: 1;
+}
+
+.side-sess-row:hover .side-time,
+.side-sess-row:focus-within .side-time {
+    visibility: hidden;
+}
+
+.side-sess-row:hover .side-sess-del:disabled,
+.side-sess-row:focus-within .side-sess-del:disabled {
+    cursor: not-allowed;
+    opacity: 0.4;
+}
+
+@media (hover: none) {
+    .side-sess-del {
+        opacity: 1;
+    }
+
+    .side-sess-row .side-time {
+        visibility: hidden;
+    }
+}
+
+/* 主题切换:日月两枚图标叠放,旋转交叉淡入 */
+.theme-ic {
+    position: relative;
+    display: block;
+    width: 16px;
+    height: 16px;
+}
+
+.theme-ic svg {
+    position: absolute;
+    inset: 0;
+    transition:
+        opacity var(--t-3) var(--ease),
+        transform var(--t-3) var(--ease-sheet);
+}
+
+.theme-ic.light svg:last-child,
+.theme-ic.dark svg:first-child {
+    opacity: 0;
+    transform: rotate(-90deg) scale(0.6);
+}
+
+.side-foot {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 10px 10px 10px 16px;
+    border-top: 1px solid var(--border);
+}
+
+.side-runner {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: var(--fs-sm);
+    color: var(--text-2);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* ── 中间:首页 / 表单 ── */
+.ws-home {
+    margin: auto;
+    max-width: 520px;
+    padding: 40px 24px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+}
+
+.ws-home h1 {
+    font-size: var(--fs-2xl);
+    letter-spacing: -0.01em;
+}
+
+.ws-form {
+    width: 100%;
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 32px 28px 48px;
+}
+
+.ws-form h1 {
+    font-size: var(--fs-xl);
+    margin-bottom: 6px;
+}
+
+.ws-form > .note {
+    margin: 0 0 24px;
+    font-size: var(--fs-md);
+}
+
+.grid2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 16px;
+}
+
+/* 代码仓:小节标题 + 分隔线,不再用 fieldset 卡片 */
+.repo-sec {
+    padding: 16px 0 4px;
+    border-top: 1px solid var(--border);
+}
+
+.repo-sec:last-of-type {
+    margin-bottom: 8px;
+}
+
+.repo-sec-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+}
+
+.repo-sec-head h3 {
+    font-size: var(--fs-md);
+    font-weight: 600;
+}
+
+.choice-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 8px;
+}
+
+.choice-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--r);
+    cursor: pointer;
+    transition:
+        border-color var(--t-2) var(--ease),
+        background-color var(--t-1) var(--ease);
+}
+
+.choice-card:hover {
+    background: var(--surface-2);
+}
+
+.choice-card.on {
+    border-color: var(--text);
+    background: var(--surface-2);
+}
+
+.choice-card b {
+    font-size: var(--fs-md);
+    font-weight: 600;
+}
+
+/* :has 不支持时退到 focus-within */
+.choice-card:focus-within {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+}
+
+.choice-card:has(input:focus:not(:focus-visible)) {
+    outline: none;
+}
+
+.choice-card input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.form-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 20px;
+}
+
+/* ── 中间:issue 视图 ── */
+.issue-view {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-width: 980px;
+    margin: 0 auto;
+    padding: 0 24px;
+}
+
+.iv-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+    padding: 20px 0 14px;
+}
+
+.iv-title {
+    flex: 1;
+    min-width: 0;
+}
+
+.iv-title h1 {
+    font-size: var(--fs-lg);
+    line-height: 1.35;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.iv-sub {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    margin-top: 4px;
+    font-size: var(--fs-sm);
+    color: var(--text-3);
+}
+
+.iv-sub code {
+    font-size: inherit;
+    color: var(--text-2);
+}
+
+.iv-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: none;
+}
+
+.panel-toggle svg .sb-fill {
+    transition: opacity var(--t-3) var(--ease);
+}
+
+/* 进度卡:只用 1px 边框,不叠阴影;固定最小高度,加载完成时不跳 */
+.iv-progress {
+    min-height: 148px;
+    padding: 18px 16px 14px;
+    border: 1px solid var(--border);
+    border-radius: var(--r-lg);
+}
+
+.iv-progress.loading {
+    display: grid;
+    place-items: center;
+}
+
+.iv-status {
+    display: flex;
+    gap: 16px;
+    align-items: flex-start;
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border-soft);
+}
+
+.iv-status-text {
+    flex: 1;
+    min-width: 0;
+}
+
+.iv-status-title {
+    font-size: var(--fs-base);
+    font-weight: 500;
+    color: var(--text);
+}
+
+.iv-status-detail {
+    margin-top: 2px;
+    font-size: var(--fs-sm);
+    color: var(--text-2);
+}
+
+.iv-status .link-btn {
+    flex: none;
+    margin-top: 2px;
+}
+
+/* loop 进度条 */
+.loop-strip {
+    display: flex;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.loop-step {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+}
+
+/* 连线:灰底 + 一条从左往右「长出来」的填充;只有前一步完成时才填 */
+.loop-line {
+    position: absolute;
+    top: 10px;
+    right: calc(50% + 15px);
+    width: calc(100% - 30px);
+    height: 2px;
+    border-radius: 1px;
+    background: var(--border);
+    overflow: hidden;
+    z-index: 0;
+}
+
+.loop-line::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--text-3);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 480ms var(--ease);
+}
+
+.loop-step.lit .loop-line::after {
+    transform: scaleX(1);
+}
+
+.loop-dot {
+    position: relative;
+    z-index: 1;
+    width: 22px;
+    height: 22px;
+    display: grid;
+    place-items: center;
+    color: var(--text-inv);
+    background: var(--bg);
+    border: 1.5px solid var(--border-strong);
+    border-radius: 50%;
+    transition:
+        background-color var(--t-3) var(--ease),
+        border-color var(--t-3) var(--ease);
+}
+
+.loop-dot svg {
+    fill: none;
+    stroke: currentcolor;
+    stroke-width: 1.75;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.loop-step.done .loop-dot {
+    background: var(--ok-fill);
+    border-color: var(--ok-fill);
+}
+
+.loop-step.failed .loop-dot {
+    background: var(--bad);
+    border-color: var(--bad);
+}
+
+/* 被连带停住的步骤(如结论):空心警示环,不放图标,不和真正的失败点抢 */
+.loop-step.stopped .loop-dot {
+    border-color: var(--warn-fill);
+}
+
+.loop-step.running .loop-dot {
+    border-color: var(--info);
+    animation: breathe 2s ease-in-out 480ms infinite;
+}
+
+.loop-step.running .loop-dot::after {
+    content: '';
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--info);
+}
+
+/* 只在状态刚变(.just)时弹一下、画出对勾;打开页面时已完成的步骤静止显示 */
+.loop-step.just.done .loop-dot,
+.loop-step.just.failed .loop-dot {
+    animation: pop 360ms var(--ease-sheet);
+}
+
+.loop-step.just.done .check {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    animation: draw 320ms var(--ease) 100ms forwards;
+}
+
+@keyframes pop {
+    from {
+        transform: scale(0.7);
+    }
+
+    to {
+        transform: none;
+    }
+}
+
+@keyframes draw {
+    to {
+        stroke-dashoffset: 0;
+    }
+}
+
+@keyframes breathe {
+    0%,
+    100% {
+        box-shadow: 0 0 0 3px var(--info-soft);
+    }
+
+    50% {
+        box-shadow: 0 0 0 6px transparent;
+    }
+}
+
+.loop-text {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    margin-top: 8px;
+    max-width: 100%;
+}
+
+.loop-text b {
+    font-size: var(--fs-md);
+    font-weight: 500;
+}
+
+.loop-step.pending .loop-text b {
+    color: var(--text-3);
+    font-weight: 400;
+}
+
+.loop-note {
+    font-size: var(--fs-xs);
+    color: var(--text-3);
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.loop-step.running .loop-note {
+    color: var(--info);
+}
+
+.loop-step.failed .loop-note {
+    color: var(--bad);
+}
+
+.loop-step.stopped .loop-note {
+    color: var(--warn);
+}
+
+.loop-segs {
+    display: flex;
+    gap: 2px;
+    margin-top: 4px;
+    /* 测试的格子数随构造轮数变(最多 22 格):格子可缩到 4px,放不下时换行,不撑破步骤列 */
+    flex-wrap: wrap;
+    max-width: 100%;
+}
+
+.loop-segs i {
+    flex: 0 1 12px;
+    min-width: 4px;
+    width: 12px;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--border);
+    transition: background-color var(--t-3) var(--ease);
+}
+
+.loop-segs i.done {
+    background: var(--ok-fill);
+}
+
+.loop-segs i.running {
+    background: var(--info);
+}
+
+.loop-segs i.failed {
+    background: var(--bad);
+}
+
+/* 问题分析没过门禁:最后一次被打回的原因 */
+.iv-status-list {
+    margin: 4px 0 0;
+    padding-left: 18px;
+    font-size: var(--fs-sm);
+    color: var(--text-2);
+}
+.iv-status-list li {
+    margin: 2px 0;
+    word-break: break-word;
+}
+
+/* 目录选择弹窗(open-dir-project) */
+.dir-picker-scrim { position: fixed; inset: 0; z-index: 30; background: var(--scrim); display: flex; align-items: center; justify-content: center; }
+.dir-picker { width: min(720px, 92vw); max-height: 80vh; display: flex; flex-direction: column; background: var(--surface); border-radius: var(--r-lg); box-shadow: var(--shadow-lift); overflow: hidden; }
+.dir-picker-head { display: flex; align-items: center; gap: 8px; padding: 12px 12px 10px 16px; }
+.dir-picker-crumbs { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 0 16px 8px; border-bottom: 1px solid var(--border-soft); }
+.dir-picker-body { flex: 1; min-height: 220px; overflow: auto; padding: 8px 8px 8px 16px; }
+.dir-picker-list { margin: 0; padding: 0; list-style: none; }
+.dir-picker-dir { display: block; width: 100%; padding: 7px 10px; border: 0; border-radius: var(--r-sm); background: none; color: var(--text); text-align: left; cursor: pointer; font: var(--fs-md) var(--mono); }
+.dir-picker-dir:hover { background: var(--row-hover); }
+.dir-picker-foot { display: flex; gap: 8px; padding: 10px 16px; border-top: 1px solid var(--border-soft); }
+.dir-picker-foot input { flex: 1; padding: 7px 10px; border: 1px solid var(--border-strong); border-radius: var(--r-ctl); background: var(--surface); color: var(--text); font: var(--fs-sm) var(--mono); }
+
+/* 目录对话行(两级):悬停出删除键,复用会话行的样式 */
+.side-issue-row { position: relative; }
+.side-issue-row:hover .side-sess-del,
+.side-issue-row:focus-within .side-sess-del { opacity: 1; }
+.side-issue-row:hover .side-time,
+.side-issue-row:focus-within .side-time { visibility: hidden; }
+
+/* 目录对话行内两步删除确认(不用原生 confirm:webview 里不可靠) */
+/* 行内两步确认(ui.tsx Confirm) */
+.confirm-inline { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: var(--fs-sm); }
+.confirm-q { color: var(--text-2); }
+.confirm-inline button { border: 0; border-radius: var(--r-sm); padding: 3px 9px; font-size: var(--fs-xs); cursor: pointer; }
+.confirm-yes { background: var(--accent); color: #fff; }
+.confirm-yes.danger { background: var(--bad); }
+.confirm-no { background: var(--surface-3); color: var(--text); }
+.confirm-inline button:disabled { opacity: .6; cursor: default; }
+.confirm-err { color: var(--bad); font-size: var(--fs-xs); }
+.side-del-confirm { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); }
+.side-del-confirm .confirm-inline button { padding: 2px 7px; }
+.side-del-err { margin: 4px 8px; padding: 6px 8px; font-size: var(--fs-xs); color: var(--bad); background: var(--bad-soft); border-radius: var(--r-sm); }
+
+/* 实时连接断开提示(ui.tsx ConnLost) */
+.conn-lost { margin: 0 0 6px; padding: 4px 10px; font-size: var(--fs-xs); color: var(--warn, var(--text-2)); background: var(--surface-2, var(--surface-3)); border-radius: var(--r-sm); }
+
+/* 目录上传(console-polish 第 2 部分) */
+.upload-zone { position: relative; }
+.upload-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.upload-rows { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 4px; font-size: var(--fs-xs); }
+.upload-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; align-items: center; }
+.upload-row progress { grid-column: 1 / -1; width: 100%; height: 4px; }
+.upload-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.upload-note { color: var(--text-2); }
+.upload-row.ok .upload-note { color: var(--ok, var(--text-2)); }
+.upload-row.err .upload-note { color: var(--bad); }
+.upload-over { position: absolute; inset: 0; display: grid; place-items: center; border: 2px dashed var(--accent); border-radius: var(--r-md, 8px); background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--accent); font-weight: 600; pointer-events: none; }
+
+/* 左栏:搜索 / 分组 / 行操作 / 重命名 / 收起(console-polish 3.6) */
+.side-search { display: flex; align-items: center; gap: 6px; margin: 0 8px 6px; padding: 4px 8px; border: 1px solid var(--border-soft, var(--surface-3)); border-radius: var(--r-ctl, var(--r-sm)); color: var(--text-2); }
+.side-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text); font-size: var(--fs-sm); }
+.side-search:focus-within { border-color: var(--accent); }
+.side-group { padding: 8px 10px 2px 26px; font-size: var(--fs-xs); color: var(--text-3, var(--text-2)); list-style: none; }
+.side-row-acts { position: absolute; top: 50%; right: 4px; transform: translateY(-50%); display: inline-flex; gap: 2px; }
+.side-row-acts .icon-btn { width: 20px; height: 20px; opacity: 0; transition: opacity var(--t-2) var(--ease), background-color var(--t-1) var(--ease); }
+.side-row-acts .icon-btn:disabled { cursor: not-allowed; }
+.side-sess-row:hover .side-row-acts .icon-btn, .side-sess-row:focus-within .side-row-acts .icon-btn,
+.side-issue-row:hover .side-row-acts .icon-btn, .side-issue-row:focus-within .side-row-acts .icon-btn { opacity: 1; }
+.side-sess-row:hover .side-row-acts .icon-btn:disabled { opacity: .4; }
+/* 没有悬停的设备(触屏、部分 webview):操作键常显,时间让位,否则两者叠在一起 */
+@media (hover: none) { .side-row-acts .icon-btn { opacity: 1; } .side-issue-row .side-time { visibility: hidden; } }
+.side-row-acts .side-del-confirm { position: static; transform: none; }
+.side-rename { display: block; padding: 2px 6px 2px 22px; }
+.side-rename input { width: 100%; padding: 3px 6px; border: 1px solid var(--accent); border-radius: var(--r-sm); background: var(--surface); color: var(--text); font-size: var(--fs-sm); }
+.ws-side.rail { width: 44px; min-width: 44px; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 0; }
+.ws-side.rail .spacer { flex: 1; }
+
+/* iter 活动条(console-polish 12.4) */
+.iter-strip-head .dot { flex: none; }
+.iter-act { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.iter-strip-all { margin-top: 4px; }
+
+/* 右栏迭代页四段(console-polish 14) */
+.run-nav { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.run-verdict { padding: 8px 10px; border-radius: var(--r-sm); background: var(--surface-2, var(--surface-3)); border-left: 3px solid var(--text-3, var(--text-2)); }
+.run-verdict.ok { border-left-color: var(--ok, var(--accent)); }
+.run-verdict.bad { border-left-color: var(--bad); }
+.run-verdict.run { border-left-color: var(--accent); }
+.steps-tl { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.steps-tl-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 2px 10px; align-items: baseline; padding: 5px 8px; border-radius: var(--r-sm); font-size: var(--fs-sm); }
+.steps-tl-row:nth-child(odd) { background: var(--surface-2, transparent); }
+.steps-tl-name { font-family: var(--mono); overflow: hidden; text-overflow: ellipsis; }
+.steps-tl-state { color: var(--text-2); }
+.steps-tl-row.running .steps-tl-state { color: var(--accent); }
+.steps-tl-row.failed .steps-tl-state { color: var(--bad); }
+.steps-tl-ms { font-family: var(--mono); color: var(--text-2); font-size: var(--fs-xs); }
+.steps-tl-route, .steps-tl-subs { grid-column: 1 / -1; font-size: var(--fs-xs); }
+.run-adv { font-size: var(--fs-sm); }
+.run-adv > summary { cursor: pointer; color: var(--text-2); }
+.run-adv[open] { display: grid; gap: 6px; }

@@ -1,0 +1,940 @@
+{
+ "formatVersion": "0.3.0",
+ "meta": {
+  "id": "gepa-v3",
+  "name": "GEPA reflective prompt evolution (0.3 graph)",
+  "description": "Written as a graph following the default path of third_party/gepa's engine.run + ReflectiveMutationProposer.propose: pareto parent selection, epoch_shuffled minibatch=3, round_robin components, skip_perfect_score, strict_improvement acceptance, full-valset archiving; merge follows engine.run: at the start of each round, if due and the previous round produced a new program, a merge is tried first (G2) and the round ends whether it is accepted or rejected, falling back to reflective mutation only when no candidate is found; use_merge is given by the task. Randomness and the LLM go through ports; deterministic single steps call the native GEPA functions (scripts/iter/gepa/bridge.py).",
+  "intents": [
+   "optimize a prompt",
+   "reflective prompt evolution"
+  ],
+  "origin": "registry://optimizer/gepa"
+ },
+ "artifact": {
+  "class": "knowledge",
+  "target": "registry://target/prompt-module"
+ },
+ "iterator": {
+  "config": {
+   "model": "GLM-5.2",
+   "mergeMax": 5,
+   "perfectScore": 1.0,
+   "minibatch": 3,
+   "mergeSubsample": 5,
+   "valOverlapFloor": 5,
+   "frontierType": "instance",
+   "selector": "pareto",
+   "componentSelector": "round_robin"
+  },
+  "graph": {
+   "entry": "seed",
+   "nodes": [
+    {
+     "id": "evals",
+     "kind": "store",
+     "backend": "counter"
+    },
+    {
+     "id": "ms",
+     "kind": "store",
+     "backend": "kv"
+    },
+    {
+     "id": "seed",
+     "kind": "agent",
+     "backend": "candidate",
+     "role": "种子候选全量评测",
+     "prompt": {
+      "system": "file:gepa/prompts/eval-system.md",
+      "template": "file:gepa/prompts/eval-user.md"
+     },
+     "inputs": {
+      "sys": "task.seed_sys",
+      "input": "item.input"
+     },
+     "sampling": {
+      "temperature": 0,
+      "maxTokens": 4000
+     },
+     "over": {
+      "items": "task.valset",
+      "concurrency": 6
+     },
+     "next": {
+      "to": "init"
+     }
+    },
+    {
+     "id": "init",
+     "kind": "run",
+     "category": "operator",
+     "impl": "registry://gepa/init@1",
+     "writes": [
+      "evals"
+     ],
+     "inputs": {
+      "data": "task.data",
+      "seed": "task.seed",
+      "seed_candidate": "task.seed_candidate",
+      "outputs": "seed",
+      "minibatch": "iter.minibatch",
+      "maxMerge": "iter.mergeMax",
+      "valOverlapFloor": "iter.valOverlapFloor",
+      "frontierType": "iter.frontierType",
+      "selector": "iter.selector",
+      "componentSelector": "iter.componentSelector"
+     },
+     "next": {
+      "to": "budget"
+     }
+    },
+    {
+     "id": "budget",
+     "kind": "check",
+     "eval": "budget",
+     "used": "evals",
+     "max": "task.budget",
+     "on": {
+      "has": {
+       "to": "begin"
+      },
+      "exhausted": {
+       "to": "result"
+      }
+     }
+    },
+    {
+     "id": "begin",
+     "kind": "run",
+     "category": "operator",
+     "impl": "registry://gepa/iteration-start@1",
+     "next": {
+      "to": "mRead"
+     }
+    },
+    {
+     "id": "mRead",
+     "kind": "run",
+     "category": "operator",
+     "impl": "registry://gepa/merge-sched@1",
+     "next": {
+      "to": "mChk"
+     },
+     "inputs": {
+      "op": {
+       "lit": "read"
+      }
+     },
+     "writes": [
+      "ms"
+     ]
+    },
+    {
+     "id": "mChk",
+     "kind": "check",
+     "eval": "rule",
+     "rules": [
+      {
+       "when": {
+        "op": "and",
+        "args": [
+         {
+          "var": "task.use_merge"
+         },
+         {
+          "op": "gt",
+          "args": [
+           {
+            "var": "mRead.due"
+           },
+           {
+            "lit": 0
+           }
+          ]
+         },
+         {
+          "var": "mRead.lastNew"
+         }
+        ]
+       },
+       "key": "merge"
+      }
+     ],
+     "default": "reflect",
+     "on": {
+      "merge": {
+       "to": "mClr"
+      },
+      "reflect": {
+       "to": "mClr2"
+      }
+     }
+    },
+    {
+     "id": "mClr",
+     "kind": "run",
+     "category": "operator",
+     "impl": "registry://gepa/merge-sched@1",
+     "next": {
+      "to": "G2"
+     },
+     "inputs": {
+      "op": {
+       "lit": "clear-last"
+      }
+     },
+     "writes": [
+      "ms"
+     ]
+    },
+    {
+     "id": "G2",
+     "kind": "subgraph",
+     "role": "合并两个后代(engine.run 里先于反思变异)",
+     "graph": {
+      "entry": "pair",
+      "nodes": [
+       {
+        "id": "pair",
+        "kind": "run",
+        "category": "operator",
+        "impl": "registry://gepa/merge-pair@1",
+        "next": {
+         "to": "pairChk"
+        }
+       },
+       {
+        "id": "pairChk",
+        "kind": "check",
+        "eval": "rule",
+        "rules": [
+         {
+          "when": {
+           "var": "pair.found"
+          },
+          "key": "found"
+         }
+        ],
+        "default": "none",
+        "on": {
+         "found": {
+          "to": "sub"
+         },
+         "none": {
+          "return": {
+           "status": "none"
+          }
+         }
+        }
+       },
+       {
+        "id": "sub",
+        "kind": "run",
+        "category": "operator",
+        "impl": "registry://gepa/merge-sub@1",
+        "next": {
+         "to": "subChk"
+        },
+        "inputs": {
+         "id1": "pair.id1",
+         "id2": "pair.id2",
+         "n": "iter.mergeSubsample"
+        }
+       },
+       {
+        "id": "subChk",
+        "kind": "check",
+        "eval": "rule",
+        "rules": [
+         {
+          "when": {
+           "var": "sub.has"
+          },
+          "key": "yes"
+         }
+        ],
+        "default": "no",
+        "on": {
+         "yes": {
+          "to": "evalMerged"
+         },
+         "no": {
+          "return": {
+           "status": "none"
+          }
+         }
+        }
+       },
+       {
+        "id": "evalMerged",
+        "kind": "agent",
+        "backend": "candidate",
+        "role": "合并候选在子样本上跑",
+        "prompt": {
+         "system": "file:gepa/prompts/eval-system.md",
+         "template": "file:gepa/prompts/eval-user.md"
+        },
+        "inputs": {
+         "sys": "pair.sys",
+         "input": "item.input"
+        },
+        "sampling": {
+         "temperature": 0,
+         "maxTokens": 4000
+        },
+        "over": {
+         "items": "sub.batch",
+         "concurrency": 6
+        },
+        "next": {
+         "to": "scoreM"
+        }
+       },
+       {
+        "id": "scoreM",
+        "kind": "run",
+        "category": "score",
+        "impl": "registry://gepa/merge-scored@1",
+        "next": {
+         "to": "accChk"
+        },
+        "inputs": {
+         "candidate": "pair.candidate",
+         "ids": "sub.ids",
+         "id1": "pair.id1",
+         "id2": "pair.id2",
+         "outputs": "evalMerged"
+        },
+        "writes": [
+         "evals"
+        ]
+       },
+       {
+        "id": "accChk",
+        "kind": "check",
+        "eval": "rule",
+        "rules": [
+         {
+          "when": {
+           "op": "ge",
+           "args": [
+            {
+             "op": "sum",
+             "args": [
+              {
+               "var": "scoreM.after"
+              }
+             ]
+            },
+            {
+             "op": "max",
+             "args": [
+              {
+               "var": "scoreM.before"
+              }
+             ]
+            }
+           ]
+          },
+          "key": "accept"
+         }
+        ],
+        "default": "reject",
+        "on": {
+         "accept": {
+          "to": "evalFullM"
+         },
+         "reject": {
+          "return": {
+           "status": "rejected"
+          }
+         }
+        }
+       },
+       {
+        "id": "evalFullM",
+        "kind": "agent",
+        "backend": "candidate",
+        "role": "合并候选全量 valset 评测",
+        "prompt": {
+         "system": "file:gepa/prompts/eval-system.md",
+         "template": "file:gepa/prompts/eval-user.md"
+        },
+        "inputs": {
+         "sys": "pair.sys",
+         "input": "item.input"
+        },
+        "sampling": {
+         "temperature": 0,
+         "maxTokens": 4000
+        },
+        "over": {
+         "items": "task.valset",
+         "concurrency": 6
+        },
+        "next": {
+         "to": "addM"
+        }
+       },
+       {
+        "id": "addM",
+        "kind": "run",
+        "category": "operator",
+        "impl": "registry://gepa/add@1",
+        "next": {
+         "return": {
+          "status": "accepted",
+          "set": {
+           "new_idx": "addM.new_idx"
+          }
+         }
+        },
+        "inputs": {
+         "parent_idx": "pair.parents",
+         "candidate": "pair.candidate",
+         "outputs": "evalFullM"
+        },
+        "writes": [
+         "evals"
+        ]
+       }
+      ]
+     },
+     "next": {
+      "to": "g2Chk"
+     }
+    },
+    {
+     "id": "g2Chk",
+     "kind": "check",
+     "eval": "route-on",
+     "var": "G2.status",
+     "map": {
+      "accepted": "accepted",
+      "rejected": "rejected"
+     },
+     "default": "none",
+     "on": {
+      "accepted": {
+       "to": "mAcc"
+      },
+      "rejected": {
+       "to": "budget",
+       "loop": "gen"
+      },
+      "none": {
+       "to": "G1"
+      }
+     }
+    },
+    {
+     "id": "mAcc",
+     "kind": "run",
+     "category": "operator",
+     "impl": "registry://gepa/merge-sched@1",
+     "next": {
+      "to": "budget",
+      "loop": "gen"
+     },
+     "inputs": {
+      "op": {
+       "lit": "merge-accepted"
+      }
+     },
+     "writes": [
+      "ms"
+     ]
+    },
+    {
+     "id": "mClr2",
+     "kind": "run",
+     "category": "operator",
+     "impl": "registry://gepa/merge-sched@1",
+     "next": {
+      "to": "G1"
+     },
+     "inputs": {
+      "op": {
+       "lit": "clear-last"
+      }
+     },
+     "writes": [
+      "ms"
+     ]
+    },
+    {
+     "id": "mRefl",
+     "kind": "run",
+     "category": "operator",
+     "impl": "registry://gepa/merge-sched@1",
+     "next": {
+      "to": "mDue"
+     },
+     "inputs": {
+      "op": {
+       "lit": "reflect-accepted"
+      }
+     },
+     "writes": [
+      "ms"
+     ]
+    },
+    {
+     "id": "mDue",
+     "kind": "check",
+     "eval": "rule",
+     "rules": [
+      {
+       "when": {
+        "op": "lt",
+        "args": [
+         {
+          "var": "mRefl.tested"
+         },
+         {
+          "var": "iter.mergeMax"
+         }
+        ]
+       },
+       "key": "due"
+      }
+     ],
+     "default": "full",
+     "on": {
+      "due": {
+       "to": "mInc"
+      },
+      "full": {
+       "to": "budget",
+       "loop": "gen"
+      }
+     }
+    },
+    {
+     "id": "mInc",
+     "kind": "run",
+     "category": "operator",
+     "impl": "registry://gepa/merge-sched@1",
+     "inputs": {
+      "op": {
+       "lit": "due-inc"
+      }
+     },
+     "writes": [
+      "ms"
+     ],
+     "next": {
+      "to": "budget",
+      "loop": "gen"
+     }
+    },
+    {
+     "id": "G1",
+     "kind": "subgraph",
+     "role": "反思变异",
+     "graph": {
+      "entry": "select",
+      "nodes": [
+       {
+        "id": "select",
+        "kind": "run",
+        "category": "operator",
+        "impl": "registry://gepa/select@1",
+        "next": {
+         "to": "sample"
+        }
+       },
+       {
+        "id": "sample",
+        "kind": "run",
+        "category": "operator",
+        "impl": "registry://gepa/sample@1",
+        "inputs": {
+         "n": "task.trainSize",
+         "size": "iter.minibatch"
+        },
+        "next": {
+         "to": "evalParent"
+        }
+       },
+       {
+        "id": "evalParent",
+        "kind": "agent",
+        "backend": "candidate",
+        "role": "亲代在 minibatch 上跑",
+        "prompt": {
+         "system": "file:gepa/prompts/eval-system.md",
+         "template": "file:gepa/prompts/eval-user.md"
+        },
+        "inputs": {
+         "sys": "select.sys",
+         "input": "item.input"
+        },
+        "sampling": {
+         "temperature": 0,
+         "maxTokens": 4000
+        },
+        "over": {
+         "items": "sample.batch",
+         "concurrency": 6
+        },
+        "next": {
+         "to": "scoreParent"
+        }
+       },
+       {
+        "id": "scoreParent",
+        "kind": "run",
+        "category": "score",
+        "impl": "registry://gepa/parent-scored@1",
+        "writes": [
+         "evals"
+        ],
+        "inputs": {
+         "parent_idx": "select.parent_idx",
+         "ids": "sample.ids",
+         "outputs": "evalParent"
+        },
+        "next": {
+         "to": "perfect"
+        }
+       },
+       {
+        "id": "perfect",
+        "kind": "check",
+        "eval": "rule",
+        "rules": [
+         {
+          "when": {
+           "op": "ge",
+           "args": [
+            {
+             "op": "min",
+             "args": [
+              {
+               "var": "scoreParent.scores"
+              }
+             ]
+            },
+            {
+             "var": "iter.perfectScore"
+            }
+           ]
+          },
+          "key": "skip"
+         }
+        ],
+        "default": "go",
+        "on": {
+         "skip": {
+          "return": {
+           "status": "none"
+          }
+         },
+         "go": {
+          "to": "prep"
+         }
+        }
+       },
+       {
+        "id": "prep",
+        "kind": "run",
+        "category": "operator",
+        "impl": "registry://gepa/reflect-prep@1",
+        "inputs": {
+         "parent_idx": "select.parent_idx"
+        },
+        "next": {
+         "to": "hasPrompt"
+        }
+       },
+       {
+        "id": "hasPrompt",
+        "kind": "check",
+        "eval": "rule",
+        "rules": [
+         {
+          "when": {
+           "var": "prep.has"
+          },
+          "key": "yes"
+         }
+        ],
+        "default": "no",
+        "on": {
+         "yes": {
+          "to": "reflect"
+         },
+         "no": {
+          "return": {
+           "status": "none"
+          }
+         }
+        }
+       },
+       {
+        "id": "reflect",
+        "kind": "agent",
+        "backend": "llm",
+        "role": "反思 LM 写新 prompt",
+        "prompt": {
+         "template": "file:gepa/prompts/reflect.md"
+        },
+        "inputs": {
+         "curr_param": "prep.curr_param",
+         "side_info": "prep.side_info"
+        },
+        "sampling": {
+         "temperature": 0,
+         "maxTokens": 4000
+        },
+        "next": {
+         "to": "parse"
+        }
+       },
+       {
+        "id": "parse",
+        "kind": "run",
+        "category": "operator",
+        "impl": "registry://gepa/parse@1",
+        "inputs": {
+         "raw": "reflect.raw",
+         "parent_idx": "select.parent_idx",
+         "component": "prep.component"
+        },
+        "next": {
+         "to": "parsed"
+        }
+       },
+       {
+        "id": "parsed",
+        "kind": "check",
+        "eval": "rule",
+        "rules": [
+         {
+          "when": {
+           "op": "exists",
+           "args": [
+            {
+             "var": "parse.candidate"
+            }
+           ]
+          },
+          "key": "ok"
+         }
+        ],
+        "default": "none",
+        "on": {
+         "ok": {
+          "to": "evalChild"
+         },
+         "none": {
+          "return": {
+           "status": "none"
+          }
+         }
+        }
+       },
+       {
+        "id": "evalChild",
+        "kind": "agent",
+        "backend": "candidate",
+        "role": "子代在同一个 minibatch 上跑",
+        "prompt": {
+         "system": "file:gepa/prompts/eval-system.md",
+         "template": "file:gepa/prompts/eval-user.md"
+        },
+        "inputs": {
+         "sys": "parse.sys",
+         "input": "item.input"
+        },
+        "sampling": {
+         "temperature": 0,
+         "maxTokens": 4000
+        },
+        "over": {
+         "items": "sample.batch",
+         "concurrency": 6
+        },
+        "next": {
+         "to": "scoreChild"
+        }
+       },
+       {
+        "id": "scoreChild",
+        "kind": "run",
+        "category": "score",
+        "impl": "registry://gepa/child-scored@1",
+        "writes": [
+         "evals"
+        ],
+        "inputs": {
+         "candidate": "parse.candidate",
+         "ids": "sample.ids",
+         "outputs": "evalChild"
+        },
+        "next": {
+         "return": {
+          "status": "proposal",
+          "set": {
+           "before": "scoreParent.scores",
+           "after": "scoreChild.scores",
+           "candidate": "parse.candidate",
+           "parent_idx": "select.parent_idx",
+           "sys": "parse.sys"
+          }
+         }
+        }
+       }
+      ]
+     },
+     "next": {
+      "to": "acc"
+     }
+    },
+    {
+     "id": "acc",
+     "kind": "check",
+     "eval": "rule",
+     "rules": [
+      {
+       "when": {
+        "op": "eq",
+        "args": [
+         {
+          "var": "G1.status"
+         },
+         {
+          "lit": "none"
+         }
+        ]
+       },
+       "key": "skip"
+      },
+      {
+       "when": {
+        "op": "gt",
+        "args": [
+         {
+          "op": "sum",
+          "args": [
+           {
+            "var": "G1.after"
+           }
+          ]
+         },
+         {
+          "op": "sum",
+          "args": [
+           {
+            "var": "G1.before"
+           }
+          ]
+         }
+        ]
+       },
+       "key": "accept"
+      }
+     ],
+     "default": "reject",
+     "on": {
+      "skip": {
+       "to": "budget",
+       "loop": "gen"
+      },
+      "reject": {
+       "to": "budget",
+       "loop": "gen"
+      },
+      "accept": {
+       "to": "G3"
+      }
+     }
+    },
+    {
+     "id": "G3",
+     "kind": "subgraph",
+     "role": "全量评测入档",
+     "graph": {
+      "entry": "evalFull",
+      "nodes": [
+       {
+        "id": "evalFull",
+        "kind": "agent",
+        "backend": "candidate",
+        "role": "子代全量 valset 评测",
+        "prompt": {
+         "system": "file:gepa/prompts/eval-system.md",
+         "template": "file:gepa/prompts/eval-user.md"
+        },
+        "inputs": {
+         "sys": "G1.sys",
+         "input": "item.input"
+        },
+        "sampling": {
+         "temperature": 0,
+         "maxTokens": 4000
+        },
+        "over": {
+         "items": "task.valset",
+         "concurrency": 6
+        },
+        "next": {
+         "to": "add"
+        }
+       },
+       {
+        "id": "add",
+        "kind": "run",
+        "category": "operator",
+        "impl": "registry://gepa/add@1",
+        "writes": [
+         "evals"
+        ],
+        "inputs": {
+         "parent_idx": "G1.parent_idx",
+         "candidate": "G1.candidate",
+         "outputs": "evalFull"
+        },
+        "next": {
+         "return": {
+          "status": "added",
+          "set": {
+           "new_idx": "add.new_idx"
+          }
+         }
+        }
+       }
+      ]
+     },
+     "next": {
+      "to": "mRefl"
+     }
+    },
+    {
+     "id": "result",
+     "kind": "run",
+     "category": "operator",
+     "impl": "registry://gepa/result@1",
+     "next": "done"
+    }
+   ]
+  }
+ },
+ "governance": {
+  "profile": "research",
+  "disabled": [
+   "reviewerIsolation",
+   "holdoutSealed",
+   "gapGate",
+   "hardPrereqs",
+   "humanGate"
+  ]
+ },
+ "editable": [
+  "/iterator/config",
+  "/iterator/graph",
+  "/iterator/templates",
+  "file:gepa/**"
+ ]
+}

@@ -1,0 +1,5 @@
+- 你在一个受限沙箱里工作。Bash 只放行 `evo-docker` 和这些命令:`ls cat grep find head tail wc pwd mkdir cp mv`、`git diff / status / log / show`;其它命令(如 `awk`、`sed`、`tar`、`pip`、`curl`、`python`、`git commit`)会被拒绝("requires approval")。组合命令里任一段不在名单内,整条被拒;命令替换 `$(…)` 也会被拒。
+- Read / Edit / Write 只能访问工作区(当前目录)和 scratch 目录,其它宿主路径会被拒绝。不联网,依赖装不上。宿主上不能运行 python,脚本和测试只能在预建镜像的容器里运行。
+- 镜像名写在工作区根目录的 `.evo_base_image` 文件里(一行)。
+- 起容器:`evo-docker run --rm --entrypoint sh <镜像名> -c '<命令>'`。容器内仓库一般在 `/testbed`(少数在 `/app`)。`run` / `build` 一律断网。
+- 宿主与容器交换文件:唯一可挂载的宿主目录是 scratch,它的路径写在工作区根目录 `.evo_scratch` 文件里,挂载写法 `-v <该路径>:/work`;其它挂载(包括 `-v "$PWD":…`)会被拒绝。也可以给容器起名后用 `evo-docker cp` 与 `evo-docker exec`。

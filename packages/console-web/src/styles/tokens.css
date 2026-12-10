@@ -1,0 +1,133 @@
+/* Assayer 控制台 · 设计令牌
+ * 中性灰阶 + 低饱和语义色,接近 Codex 的克制风格。默认明亮,data-theme="dark" 切暗色。
+ * 颜色/圆角/字号/动效只在这里定义,组件里一律引用变量。
+ * 文字色都按 WCAG 4.5:1 校过:--text-3 在 --bg / --side-bg 上 ≥ 4.6。
+ */
+
+:root,
+:root[data-theme='light'] {
+    --bg: #fff;
+    --side-bg: #f7f7f8;
+    --surface: #fff;
+    --surface-2: #f5f5f7;
+    --surface-3: #ececef;
+
+    /* 列表行:悬停 < 选中,两档都用透明黑叠在底色上,左右栏通用 */
+    --row-hover: rgb(0 0 0 / 4%);
+    --row-on: rgb(0 0 0 / 7%);
+    --border: #e5e5e7;
+    --border-strong: #d2d2d7;
+    --border-soft: #efeff1;
+    --text: #1d1d1f;
+    --text-2: #48484d;
+    --text-3: #6e6e73;
+    --text-inv: #fff;
+
+    /* 主按钮用文字色(黑底白字),链接/引用用克制的蓝 */
+    --primary: #1d1d1f;
+    --primary-hover: #3a3a3e;
+    --accent: #2563eb;
+    --accent-soft: rgb(37 99 235 / 8%);
+    --accent-line: rgb(37 99 235 / 30%);
+    --ok: #15803d;
+    --ok-fill: #16a34a;
+    --ok-soft: rgb(22 163 74 / 8%);
+    --warn: #a16207;
+    --warn-fill: #d97706;
+    --warn-soft: rgb(217 119 6 / 10%);
+    --bad: #dc2626;
+    --bad-soft: rgb(220 38 38 / 8%);
+    --info: #2563eb;
+    --info-soft: rgb(37 99 235 / 8%);
+    --mut: #6e6e73;
+    --mut-soft: rgb(110 110 115 / 10%);
+    --shadow-sm: 0 0.5px 1px rgb(0 0 0 / 5%), 0 1px 3px rgb(0 0 0 / 4%);
+    --shadow-lift: 0 2px 6px rgb(0 0 0 / 5%), 0 12px 32px rgb(0 0 0 / 8%);
+    --hairline: 0 0 0 0.5px rgb(0 0 0 / 8%);
+    --focus: #2563eb;
+    --ring: 0 0 0 3px rgb(37 99 235 / 32%);
+    --scrim: rgb(0 0 0 / 16%);
+    --log-bg: #f5f5f7;
+    --mono: ui-monospace, sfmono-regular, 'SF Mono', menlo, consolas, 'Liberation Mono', monospace;
+    --sans:
+        -apple-system,
+        blinkmacsystemfont,
+        'SF Pro Text',
+        'Segoe UI',
+        roboto,
+        'PingFang SC',
+        'Microsoft YaHei',
+        arial,
+        sans-serif;
+
+    /* 字号 7 档,字重只用 400 / 500 / 600 */
+    --fs-xs: 11px;
+    --fs-sm: 12px;
+    --fs-md: 13px;
+    --fs-base: 14px;
+    --fs-lg: 17px;
+    --fs-xl: 22px;
+    --fs-2xl: 28px;
+
+    /* 形状即语义:
+     *   圆角矩形 = 会执行操作的控件(按钮、图标按钮、分段控件、输入框),外层 --r-ctl,分段里的滑块 --r-ctl-in;
+     *   蓝字 = 跳转 / 查看 / 打开,不改变任何状态;
+     *   胶囊 = 只读状态标签与浮出提示;正圆 = 发送 / 停止。
+     * 容器圆角 3 档:列表行与代码块 / 卡片 / 大容器。 */
+    --r-ctl: 8px;
+    --r-ctl-in: 6px;
+    --r-sm: 6px;
+    --r: 10px;
+    --r-lg: 14px;
+
+    /* 动效:工具界面要短;sheet 类大块位移用接近 iOS 的弹性减速 */
+    --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
+    --t-1: 100ms;
+    --t-2: 180ms;
+    --t-3: 280ms;
+    --t-panel: 300ms;
+    color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+    --bg: #1a1a1a;
+    --side-bg: #141414;
+    --surface: #212121;
+    --surface-2: #262626;
+    --surface-3: #2e2e2e;
+    --row-hover: rgb(255 255 255 / 5%);
+    --row-on: rgb(255 255 255 / 8%);
+    --border: #2f2f2f;
+    --border-strong: #3d3d3d;
+    --border-soft: #272727;
+    --text: #ececec;
+    --text-2: #b4b4b4;
+    --text-3: #9a9a9a;
+    --text-inv: #0d0d0d;
+    --primary: #ececec;
+    --primary-hover: #d0d0d0;
+    --accent: #7aa7ff;
+    --accent-soft: rgb(122 167 255 / 12%);
+    --accent-line: rgb(122 167 255 / 35%);
+    --ok: #4ade80;
+    --ok-fill: #22c55e;
+    --ok-soft: rgb(74 222 128 / 12%);
+    --warn: #fbbf24;
+    --warn-fill: #f59e0b;
+    --warn-soft: rgb(251 191 36 / 12%);
+    --bad: #f87171;
+    --bad-soft: rgb(248 113 113 / 12%);
+    --info: #7aa7ff;
+    --info-soft: rgb(122 167 255 / 12%);
+    --mut: #9a9a9a;
+    --mut-soft: rgb(154 154 154 / 15%);
+    --shadow-sm: 0 0.5px 1px rgb(0 0 0 / 30%), 0 1px 3px rgb(0 0 0 / 25%);
+    --shadow-lift: 0 2px 6px rgb(0 0 0 / 30%), 0 12px 32px rgb(0 0 0 / 45%);
+    --hairline: 0 0 0 0.5px rgb(255 255 255 / 8%);
+    --focus: #7aa7ff;
+    --ring: 0 0 0 3px rgb(122 167 255 / 45%);
+    --scrim: rgb(0 0 0 / 40%);
+    --log-bg: #141414;
+    color-scheme: dark;
+}

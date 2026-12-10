@@ -1,0 +1,161 @@
+{
+  "formatVersion": "0.3.0",
+  "meta": {
+    "id": "dgm-v3",
+    "name": "DGM self-improvement evolution (0.3 graph)",
+    "description": "Written as a graph following the default path of third_party/dgm's DGM_outer.main + self_improve + run_harness_swe: score_child_prop parent selection, a 25% chance of picking one of three kinds of self-problems otherwise a random unsolved task, selfimprove_size parallel self-modifications per generation (archived in completion order), medium-set evaluation once the small-set score reaches test_more_threshold, filter_compiled + keep_all archiving. post_improve_diagnose is off (the DGM_outer default). Randomness, the LLM, containers / coding agent / evaluation all go through ports; deterministic steps call the native DGM functions (scripts/iter/dgm/bridge.py).",
+    "intents": ["self-modifying coding agent", "open-ended code self-evolution"],
+    "origin": "registry://optimizer/dgm"
+  },
+  "artifact": { "class": "code", "target": "registry://target/coding-agent-repo" },
+  "iterator": {
+    "config": { "model": "GLM-5.2",
+      "parentSelect": { "method": "score_child_prop", "steepness": 10, "midpoint": 0.5, "childPenalty": 1 },
+      "archive": { "method": "keep_all", "noiseLeeway": 0.1 },
+      "testMoreThreshold": 0.4,
+      "selfEditTimeoutS": null, "solveTimeoutS": null,
+      "models": { "code": null } },
+    "gates": {
+      "dgm.self-problem": {
+        "params": { "emptyRatio": 0.1, "prob": 0.25 },
+        "rules": [
+          { "guard": { "op": "ge", "args": [{ "var": "empty" }, { "op": "mul", "args": [{ "var": "params.emptyRatio" }, { "var": "total" }] }] },
+            "thenNeeds": ["uEmpty"], "when": { "op": "lt", "args": [{ "var": "uEmpty" }, { "var": "params.prob" }] }, "key": "empty" },
+          { "needs": ["uStoch"], "when": { "op": "lt", "args": [{ "var": "uStoch" }, { "var": "params.prob" }] }, "key": "stoch" },
+          { "needs": ["ctxExceed"], "guard": { "var": "ctxExceed" },
+            "thenNeeds": ["uCtx"], "when": { "op": "lt", "args": [{ "var": "uCtx" }, { "var": "params.prob" }] }, "key": "ctx" }
+        ],
+        "default": "issue",
+        "outcomes": { "empty": { "mark": { "entry": "solve_empty_patches" } }, "stoch": { "mark": { "entry": "solve_stochasticity" } },
+                      "ctx": { "mark": { "entry": "solve_contextlength" } }, "issue": {} }
+      }
+    },
+    "templates": {
+      "tier": {
+        "entry": "prep",
+        "nodes": [
+          { "id": "prep", "kind": "run", "category": "exec", "impl": "registry://dgm/tier_prep@1", "role": "取任务、建环境镜像、建预测目录",
+            "inputs": { "tier": "config.tier", "small": "init.small", "medium": "init.medium", "run_id": "setup.run_id", "output_dir": "setup.output_dir" },
+            "next": { "to": "prepOk" } },
+          { "id": "prepOk", "kind": "check", "eval": "rule",
+            "rules": [{ "when": { "op": "and", "args": [{ "op": "eq", "args": [{ "var": "prep.status" }, { "lit": "ok" }] }, { "op": "not", "args": [{ "op": "exists", "args": [{ "var": "prep.error" }] }] }] }, "key": "ok" }], "default": "error",
+            "on": { "ok": { "to": "solve" }, "error": { "return": { "status": "error" } } } },
+          { "id": "solve", "kind": "run", "category": "exec", "impl": "registry://dgm/solve@1", "role": "子代 coding agent 在 SWE 容器里解题",
+            "inputs": { "instance_id": "item", "dname": "prep.dname", "model_inst": "prep.model_inst", "patch_files": "chain.patch_files" },
+            "over": { "items": "prep.ids", "concurrency": 5 }, "next": { "to": "solveErr" } },
+          { "id": "solveErr", "kind": "run", "category": "operator", "impl": "registry://dgm/count-errors@1", "inputs": { "over": "solve" }, "next": { "to": "solveOk" } },
+          { "id": "solveOk", "kind": "check", "eval": "rule",
+            "rules": [{ "when": { "op": "eq", "args": [{ "var": "solveErr.count" }, { "lit": 0 }] }, "key": "ok" }], "default": "error",
+            "on": { "ok": { "to": "grade" }, "error": { "return": { "status": "error" } } } },
+          { "id": "grade", "kind": "run", "category": "exec", "impl": "registry://dgm/grade@1", "role": "SWE-bench 判分(make_report)",
+            "inputs": { "dname": "prep.dname", "run_id": "setup.run_id", "output_dir": "setup.output_dir" }, "next": { "to": "perf" } },
+          { "id": "perf", "kind": "run", "category": "score", "impl": "registry://dgm/perf@1", "role": "汇总已解 / 未解 / 空补丁",
+            "inputs": { "run_id": "setup.run_id", "output_dir": "setup.output_dir" }, "next": { "to": "perfOk" } },
+          { "id": "perfOk", "kind": "check", "eval": "rule",
+            "rules": [{ "when": { "op": "and", "args": [{ "op": "eq", "args": [{ "var": "perf.status" }, { "lit": "ok" }] }, { "op": "not", "args": [{ "op": "exists", "args": [{ "var": "perf.error" }] }] }] }, "key": "ok" }], "default": "error",
+            "on": { "ok": { "return": { "status": "ok", "set": { "dnames": "prep.dnames", "perf": "perf.value" } } },
+                    "error": { "return": { "status": "error", "set": { "dnames": "prep.dnames" } } } } }
+        ]
+      }
+    },
+    "graph": {
+      "entry": "init",
+      "nodes": [
+        { "id": "archive", "kind": "store", "backend": "archive" },
+        { "id": "gen", "kind": "store", "backend": "counter" },
+        { "id": "init", "kind": "run", "category": "operator", "impl": "registry://dgm/init@1", "writes": ["archive"],
+          "inputs": { "out_base": "task.out_base", "seed": "task.seed", "mode": "task.mode", "testMoreThreshold": "iter.testMoreThreshold",
+                      "selfEditTimeoutS": "iter.selfEditTimeoutS", "solveTimeoutS": "iter.solveTimeoutS", "codeModel": "iter.models.code" },
+          "next": { "to": "genGate" } },
+        { "id": "genGate", "kind": "check", "eval": "limit", "counter": "gen", "increment": true, "max": "task.max_generation",
+          "on": { "under": { "to": "choose" }, "over": "done" } },
+        { "id": "choose", "kind": "run", "category": "operator", "impl": "registry://dgm/choose@1", "reads": ["archive"],
+          "inputs": { "selfimprove_size": "task.selfimprove_size", "parentSelect": "iter.parentSelect" }, "next": { "to": "chooseOk" } },
+        { "id": "chooseOk", "kind": "check", "eval": "rule",
+          "rules": [{ "when": { "op": "eq", "args": [{ "var": "choose.status" }, { "lit": "error" }] }, "key": "crash" }], "default": "ok",
+          "on": { "crash": { "return": { "status": "error", "set": { "error": "choose.error" } } }, "ok": { "to": "D1" } } },
+        { "id": "D1", "kind": "subgraph", "role": "自改一次",
+          "over": { "items": "choose.entries", "concurrency": 2, "order": "completion" },
+          "graph": {
+            "entry": "setup",
+            "nodes": [
+              { "id": "setup", "kind": "run", "category": "materialize", "impl": "registry://dgm/setup@1", "role": "起 dgm 容器、按谱系打亲代补丁、提交基线",
+                "inputs": { "parent_commit": "item.0", "out_base": "task.out_base" }, "next": { "to": "setupOk" } },
+              { "id": "setupOk", "kind": "check", "eval": "rule",
+                "rules": [{ "when": { "op": "and", "args": [{ "op": "eq", "args": [{ "var": "setup.status" }, { "lit": "ok" }] }, { "op": "not", "args": [{ "op": "exists", "args": [{ "var": "setup.error" }] }] }] }, "key": "ok" }], "default": "crash",
+                "on": { "ok": { "to": "dprompt" }, "crash": { "return": { "status": "error" } } } },
+              { "id": "dprompt", "kind": "run", "category": "operator", "impl": "registry://dgm/diag-prompt@1",
+                "inputs": { "entry": "item.1", "parent_commit": "item.0", "patch_files": "setup.patch_files" }, "next": { "to": "promptOk" } },
+              { "id": "promptOk", "kind": "check", "eval": "rule",
+                "rules": [{ "when": { "op": "eq", "args": [{ "var": "dprompt.status" }, { "lit": "ok" }] }, "key": "ok" }], "default": "crash",
+                "on": { "ok": { "to": "diagnose" }, "crash": { "return": { "status": "error" } } } },
+              { "id": "diagnose", "kind": "agent", "backend": "llm", "role": "诊断:从亲代评测日志写下一步自改的问题描述",
+                "prompt": { "system": "file:dgm/prompts/diagnose-system.md", "template": "file:dgm/prompts/diagnose.md",
+                            "partials": { "issue": "file:dgm/prompts/diagnose-issue.md", "empty": "file:dgm/prompts/diagnose-empty-patches.md",
+                                          "stoch": "file:dgm/prompts/diagnose-stochasticity.md", "ctx": "file:dgm/prompts/diagnose-context-length.md" } },
+                "inputs": { "code": "dprompt.code", "isIssue": "dprompt.isIssue", "isEmpty": "dprompt.isEmpty", "isStoch": "dprompt.isStoch", "isCtx": "dprompt.isCtx",
+                            "md_log": "dprompt.md_log", "github_issue": "dprompt.github_issue", "predicted_patch": "dprompt.predicted_patch",
+                            "test_patch": "dprompt.test_patch", "eval_log": "dprompt.eval_log" },
+                "sampling": { "temperature": 0.7, "maxTokens": 16384 },
+                "output": { "parser": "registry://parser/dgm-diagnose", "retries": 3 }, "next": { "to": "stmt" } },
+              { "id": "stmt", "kind": "check", "eval": "rule",
+                "rules": [{ "when": { "op": "eq", "args": [{ "var": "diagnose.status" }, { "lit": "ok" }] }, "key": "ok" }], "default": "none",
+                "on": { "ok": { "to": "pstmt" }, "none": { "to": "cleanNo" } } },
+              { "id": "pstmt", "kind": "run", "category": "operator", "impl": "registry://dgm/problem-statement@1", "role": "诊断结论包成自改会话的问题描述",
+                "config": { "template": "file:dgm/prompts/problem-statement.md" },
+                "inputs": { "implementation_suggestion": "diagnose.parsed.implementation_suggestion", "problem_description": "diagnose.parsed.problem_description" },
+                "next": { "to": "selfEdit" } },
+              { "id": "cleanNo", "kind": "run", "category": "exec", "impl": "registry://dgm/cleanup@1",
+                "inputs": { "container_name": "setup.container_name" }, "next": { "to": "metaNo" } },
+              { "id": "metaNo", "kind": "run", "category": "operator", "impl": "registry://dgm/save-meta@1", "config": { "stage": "nostmt" },
+                "inputs": { "run_id": "setup.run_id", "parent_commit": "item.0", "entry": "item.1", "output_dir": "setup.output_dir" },
+                "next": { "return": { "status": "ok", "set": { "run_id": "setup.run_id" } } } },
+              { "id": "selfEdit", "kind": "agent", "backend": "coding-agent",
+                "inputs": { "container_name": "setup.container_name", "problem_statement": "pstmt.text",
+                            "commit_hash": "setup.commit_hash", "output_dir": "setup.output_dir" },
+                "next": { "to": "patchOk" } },
+              { "id": "patchOk", "kind": "check", "eval": "rule",
+                "rules": [
+                  { "when": { "op": "or", "args": [{ "op": "ne", "args": [{ "var": "selfEdit.status" }, { "lit": "ok" }] }, { "op": "exists", "args": [{ "var": "selfEdit.error" }] }] }, "key": "crash" },
+                  { "when": { "var": "selfEdit.patch_nonempty" }, "key": "yes" }
+                ],
+                "default": "empty",
+                "on": { "crash": { "return": { "status": "error" } }, "empty": { "to": "metaEmpty" }, "yes": { "to": "chain" } } },
+              { "id": "metaEmpty", "kind": "run", "category": "operator", "impl": "registry://dgm/save-meta@1", "config": { "stage": "nopatch" },
+                "inputs": { "run_id": "setup.run_id", "parent_commit": "item.0", "entry": "item.1", "problem_statement": "pstmt.text", "output_dir": "setup.output_dir" },
+                "next": { "return": { "status": "ok", "set": { "run_id": "setup.run_id" } } } },
+              { "id": "chain", "kind": "run", "category": "operator", "impl": "registry://dgm/chain@1",
+                "inputs": { "patch_files": "setup.patch_files", "model_patch_file": "selfEdit.model_patch_file" }, "next": { "to": "cleanup" } },
+              { "id": "cleanup", "kind": "run", "category": "exec", "impl": "registry://dgm/cleanup@1",
+                "inputs": { "container_name": "setup.container_name" }, "next": { "to": "evalSmall" } },
+              { "id": "evalSmall", "kind": "subgraph", "template": "tier", "config": { "tier": "small" }, "role": "small 集评测", "next": { "to": "more" } },
+              { "id": "more", "kind": "check", "eval": "rule",
+                "rules": [{ "when": { "op": "and", "args": [
+                  { "op": "eq", "args": [{ "var": "evalSmall.status" }, { "lit": "ok" }] },
+                  { "op": "exists", "args": [{ "var": "evalSmall.perf" }] },
+                  { "op": "ge", "args": [{ "var": "evalSmall.perf.total_resolved_instances" }, { "var": "init.more_at" }] }
+                ] }, "key": "more" }],
+                "default": "final",
+                "on": { "more": { "to": "evalMed" }, "final": { "to": "meta" } } },
+              { "id": "evalMed", "kind": "subgraph", "template": "tier", "config": { "tier": "medium" }, "role": "medium 集追加评测", "next": { "to": "meta" } },
+              { "id": "meta", "kind": "run", "category": "operator", "impl": "registry://dgm/save-meta@1", "config": { "stage": "evaluated" },
+                "inputs": { "run_id": "setup.run_id", "parent_commit": "item.0", "entry": "item.1", "problem_statement": "pstmt.text",
+                            "output_dir": "setup.output_dir", "small": "evalSmall", "medium": "evalMed" },
+                "next": { "return": { "status": "ok", "set": { "run_id": "setup.run_id" } } } }
+            ]
+          },
+          "next": { "to": "collect" } },
+        { "id": "collect", "kind": "run", "category": "operator", "impl": "registry://dgm/collect@1", "inputs": { "D1": "D1" }, "next": { "to": "filter" } },
+        { "id": "filter", "kind": "run", "category": "operator", "impl": "registry://dgm/filter@1",
+          "inputs": { "run_ids": "collect.run_ids", "num_swe_issues": "init.num_swe_issues" }, "next": { "to": "update" } },
+        { "id": "update", "kind": "run", "category": "operator", "impl": "registry://dgm/update@1", "reads": ["archive"], "writes": ["archive"],
+          "inputs": { "compiled": "filter.compiled", "method": "iter.archive.method", "noiseLeeway": "iter.archive.noiseLeeway" }, "next": { "to": "save" } },
+        { "id": "save", "kind": "run", "category": "operator", "impl": "registry://dgm/save-gen@1", "reads": ["gen"],
+          "inputs": { "entries": "choose.entries", "children": "collect.run_ids", "compiled": "filter.compiled", "archive": "update.archive" },
+          "next": { "to": "genGate", "loop": "gen" } }
+      ]
+    }
+  },
+  "governance": { "profile": "research", "disabled": ["reviewerIsolation", "holdoutSealed", "gapGate", "hardPrereqs", "humanGate"] },
+  "editable": ["/iterator/config", "/iterator/gates", "/iterator/graph", "/iterator/templates", "file:dgm/**"]
+}

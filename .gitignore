@@ -1,0 +1,10 @@
+node_modules/
+dist/
+/archive/
+*.tsbuildinfo
+.env
+.assayer/
+.pack-out/
+data/reports/
+/output/
+node_modules

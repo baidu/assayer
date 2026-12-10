@@ -1,0 +1,217 @@
+{
+  "formatVersion": "0.2.0",
+  "meta": {
+    "id": "dgm",
+    "name": "Darwin Gödel Machine (self-improving coding agent)",
+    "description": "Mechanism-level self-modification: a coding agent edits its own Python repo; tree archive + score×1/(1+descendant generation) for parent selection + progressive eval 10→60→200. Research profile (objective-hacking precedent, no isolated review) → ungoverned. Fields follow third_party/dgm/DGM_outer.py.",
+    "intents": [
+      "make the agent improve itself",
+      "self-modifying coding agent",
+      "raise SWE-bench pass rate",
+      "improve the iterator's own tools and workflow"
+    ]
+  },
+  "artifact": {
+    "class": "code",
+    "target": "registry://target/agent-self-repo",
+    "materializer": "registry://materialize/swebench-docker"
+  },
+  "iterator": {
+    "graph": {
+      "entry": "diagnose",
+      "nodes": [
+        {
+          "id": "diagnose",
+          "kind": "claim",
+          "role": "诊断 FM 读评测日志,定位下一个可改进点",
+          "capabilities": {
+            "readOnly": true
+          },
+          "output": {
+            "contract": "diag",
+            "claims": [
+              "implementation_suggestion"
+            ]
+          },
+          "next": {
+            "to": "self-improve"
+          }
+        },
+        {
+          "id": "self-improve",
+          "kind": "claim",
+          "role": "父代 agent 改自己的代码库,产 model_patch",
+          "capabilities": {
+            "exec": true
+          },
+          "output": {
+            "contract": "patch",
+            "claims": [
+              "model_patch"
+            ]
+          },
+          "next": {
+            "to": "gate.compiled"
+          }
+        },
+        {
+          "id": "gate.compiled",
+          "kind": "check",
+          "impl": "registry://gate/dgm/compiled-and-editable",
+          "on": {
+            "pass": "done",
+            "fail": {
+              "backTo": "diagnose"
+            }
+          }
+        }
+      ]
+    },
+    "scheduler": {
+      "loops": [],
+      "retryBudget": 0,
+      "backtrackBudget": 80,
+      "infra": {
+        "gateway": "registry://infra/next-model"
+      }
+    },
+    "contracts": {
+      "diag": "registry://contract/dgm-diagnose",
+      "patch": "registry://contract/dgm-patch"
+    },
+    "observability": {
+      "persist": [
+        "archive-tree",
+        "eval-logs",
+        "lineage"
+      ]
+    },
+    "environment": {
+      "harness": "registry://env/swebench-harness"
+    }
+  },
+  "optimizer": {
+    "strategy": "registry://optimizer/dgm",
+    "selectParent": "score-child-prop",
+    "propose": {
+      "impl": "registry://propose/diagnostic-fm",
+      "inputs": [
+        "trajectory",
+        "verdicts"
+      ],
+      "target": "whole",
+      "readScope": [
+        "visible",
+        "gold"
+      ]
+    },
+    "accept": "absolute-gate",
+    "pool": {
+      "mode": "pool"
+    },
+    "archive": {
+      "shape": "tree",
+      "keepRefuted": true,
+      "lineage": true,
+      "frontierByLevel": true
+    },
+    "evalStages": [
+      {
+        "name": "stage-10",
+        "tasks": "train",
+        "size": 10,
+        "materialize": "M4",
+        "promoteIf": "beats-parent"
+      },
+      {
+        "name": "stage-60",
+        "tasks": "train",
+        "size": 60,
+        "materialize": "M4",
+        "promoteIf": "beats-parent"
+      },
+      {
+        "name": "stage-200",
+        "tasks": "train",
+        "size": 200,
+        "materialize": "M4",
+        "promoteIf": "passes-gate",
+        "terminal": true
+      }
+    ],
+    "params": {
+      "selfimproveSize": 2,
+      "workers": 2,
+      "evalNoise": 0.1
+    }
+  },
+  "fitness": {
+    "score": "registry://fitness/swebench-resolved",
+    "perInstance": true,
+    "feedback": "registry://fitness/eval-log",
+    "dims": [
+      {
+        "name": "resolved-rate",
+        "role": "objective",
+        "source": "deterministic"
+      },
+      {
+        "name": "compiled",
+        "role": "constraint",
+        "source": "deterministic"
+      }
+    ]
+  },
+  "taskSuite": {
+    "train": "registry://suite/swebench-verified",
+    "seed": 0
+  },
+  "budget": {
+    "primaryUnit": "usd",
+    "caps": {
+      "usd": 22000,
+      "generations": 80
+    }
+  },
+  "materialization": {
+    "levels": [
+      {
+        "level": "M0",
+        "meaning": "静态:补丁非空 + 可编译 + 保留改码能力"
+      },
+      {
+        "level": "M4",
+        "meaning": "全量:SWE-bench docker 评测"
+      }
+    ],
+    "route": "registry://materialize/route-dgm",
+    "acceptMin": "M4"
+  },
+  "evaluator": {
+    "ref": "registry://eval/swebench",
+    "kind": "deterministic",
+    "frozen": true
+  },
+  "governance": {
+    "profile": "research",
+    "disabled": [
+      "reviewerIsolation",
+      "holdoutSealed",
+      "gapGate"
+    ]
+  },
+  "editable": [
+    "/optimizer/params",
+    "/budget/caps",
+    "/optimizer/selectParent"
+  ],
+  "inputs": [
+    {
+      "id": "instance",
+      "label": "SWE-bench instance id (one real instance)",
+      "kind": "string",
+      "flag": "--instance",
+      "detect": "e.g. astropy__astropy-12907; leave empty = outer-loop plan only"
+    }
+  ]
+}

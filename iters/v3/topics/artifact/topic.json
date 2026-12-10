@@ -1,0 +1,16 @@
+{
+  "name": "artifact",
+  "kind": "artifact",
+  "title": "Generic artifact (LLM-judge)",
+  "caseIdField": "id",
+  "caseSchema": [
+    { "id": "brief", "label": "Requirements / outline", "type": "string", "required": true },
+    { "id": "material", "label": "Reference material paths (optional)", "type": "path", "required": false }
+  ],
+  "evaluate": "artifact",
+  "judge": { "kind": "llm", "k": 1 },
+  "fitness": { "kind": "score", "misreleasePenalty": 1 },
+  "lintWords": [],
+  "seed": "seed.iter.json",
+  "resumerHints": "resumer-topic.md"
+}

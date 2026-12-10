@@ -1,0 +1,189 @@
+{
+  "formatVersion": "0.2.0",
+  "meta": {
+    "id": "gepa",
+    "name": "GEPA reflective prompt evolution",
+    "description": "Knowledge-level algorithm. Fields follow the defaults of optimize() in third_party/gepa/src/gepa/api.py: Pareto parent selection, instance frontier, round_robin module selection, minibatch=3, strict_improvement, 1 parent → 1 variant, use_merge=False. Adding optimizer.merge(maxTimes 5) gives GEPA+Merge. The research profile = bare GEPA (no isolated review or human gate); switching the profile to product gives the gepa(+governance) ablation.",
+    "intents": [
+      "optimize a prompt",
+      "optimize a skill",
+      "improve instruction-following rate",
+      "auto-tune text components"
+    ]
+  },
+  "artifact": {
+    "class": "knowledge",
+    "target": "registry://target/prompt-module",
+    "materializer": "registry://materialize/agent-session"
+  },
+  "iterator": {
+    "graph": {
+      "entry": "program",
+      "nodes": [
+        {
+          "id": "program",
+          "kind": "claim",
+          "role": "运行被优化的 LLM 程序(候选 = 组件名 → 文本)",
+          "output": {
+            "contract": "rollout",
+            "claims": []
+          },
+          "next": "done"
+        }
+      ]
+    },
+    "scheduler": {
+      "loops": [],
+      "retryBudget": 0,
+      "backtrackBudget": 0,
+      "infra": {
+        "gateway": "registry://infra/next-model"
+      }
+    },
+    "contracts": {
+      "rollout": "registry://contract/rollout-trace"
+    },
+    "observability": {
+      "persist": [
+        "trajectory",
+        "feedback"
+      ]
+    },
+    "environment": {}
+  },
+  "optimizer": {
+    "strategy": "registry://optimizer/gepa",
+    "selectParent": "pareto-weighted",
+    "propose": {
+      "impl": "registry://propose/reflective-mutation",
+      "inputs": [
+        "trajectory",
+        "feedback-text"
+      ],
+      "target": "round-robin-module",
+      "readScope": [
+        "visible"
+      ]
+    },
+    "accept": "relative-to-parent",
+    "sampling": "single-mutation",
+    "selection": "all-improvements",
+    "pool": {
+      "mode": "pool"
+    },
+    "archive": {
+      "shape": "tree",
+      "keepRefuted": true,
+      "lineage": true,
+      "frontierByLevel": true,
+      "frontierType": "instance"
+    },
+    "evalStages": [
+      {
+        "name": "mini",
+        "tasks": "minibatch",
+        "size": 3,
+        "materialize": "M1",
+        "promoteIf": "beats-parent"
+      },
+      {
+        "name": "full",
+        "tasks": "pareto",
+        "materialize": "M1",
+        "promoteIf": "always",
+        "terminal": true
+      }
+    ]
+  },
+  "fitness": {
+    "score": "registry://fitness/task-score",
+    "perInstance": true,
+    "feedback": "registry://fitness/feedback-text",
+    "dims": [
+      {
+        "name": "score",
+        "role": "objective",
+        "source": "deterministic"
+      }
+    ]
+  },
+  "taskSuite": {
+    "train": "registry://suite/train",
+    "pareto": "registry://suite/pareto",
+    "holdout": {
+      "ref": "registry://suite/holdout",
+      "sealed": true
+    },
+    "seed": 0
+  },
+  "budget": {
+    "primaryUnit": "rollouts",
+    "caps": {
+      "rollouts": 3000
+    }
+  },
+  "materialization": {
+    "levels": [
+      {
+        "level": "M0",
+        "meaning": "静态文本检查"
+      },
+      {
+        "level": "M1",
+        "meaning": "装载进会话跑一次"
+      }
+    ],
+    "route": "registry://materialize/route-knowledge",
+    "acceptMin": "M1"
+  },
+  "evaluator": {
+    "ref": "registry://eval/task-benchmark",
+    "kind": "deterministic",
+    "frozen": true
+  },
+  "governance": {
+    "profile": "research",
+    "disabled": [
+      "reviewerIsolation",
+      "humanGate"
+    ]
+  },
+  "editable": [
+    "/optimizer/propose",
+    "/optimizer/evalStages",
+    "/optimizer/sampling",
+    "/optimizer/selection",
+    "/budget/caps",
+    "/taskSuite/seed"
+  ],
+  "inputs": [
+    {
+      "id": "trainset",
+      "label": "Training set (jsonl)",
+      "kind": "path",
+      "required": true,
+      "flag": "--trainset",
+      "detect": "Look for *.jsonl sample sets in the directory"
+    },
+    {
+      "id": "valset",
+      "label": "Validation set (jsonl)",
+      "kind": "path",
+      "flag": "--valset"
+    },
+    {
+      "id": "seedCandidate",
+      "label": "Initial prompt file",
+      "kind": "path",
+      "flag": "--seed-candidate",
+      "detect": "The prompt / SKILL.md in the directory"
+    },
+    {
+      "id": "maxMetricCalls",
+      "label": "Max number of evaluations",
+      "kind": "number",
+      "default": 12,
+      "flag": "--max-metric-calls"
+    }
+  ]
+}

@@ -1,0 +1,175 @@
+{
+  "formatVersion": "0.3.0",
+  "meta": {
+    "id": "imagesr-seed",
+    "name": "image seed · produce → self-check → judge",
+    "description": "Starting point for any image edit (deblur / denoise / exposure and color-cast correction / upscaling / watermark removal ...): a vision-capable coding-agent opens the original image, finds the defects against the edit request, fixes them with PIL and writes the result to artifact/ (same size, plus a side-by-side comparison); the host self-checks that it opens; a frozen judge scores the image against the evolution goal + rubric. Rendered with `evo iter seed init --topic image` before use.\n\nEvolution goal: 4x super-resolution of real-world low-resolution photos: the output is 4x the size of the original, restoring edges, textures, text and other details as far as possible with a natural look; introduce no new problems (over-sharpened halos, ringing, color banding, noise, smearing, color shifts); keep the content identical to the original, do not regenerate; judge against the high-resolution reference image using the per-case rubric",
+    "intents": [
+      "edit an image"
+    ]
+  },
+  "artifact": {
+    "class": "image",
+    "target": "registry://target/artifact"
+  },
+  "iterator": {
+    "graph": {
+      "entry": "produce",
+      "nodes": [
+        {
+          "id": "tries",
+          "kind": "store",
+          "backend": "counter"
+        },
+        {
+          "id": "produce",
+          "kind": "agent",
+          "backend": "coding-agent",
+          "role": "打开原图、对照修改要求找缺陷并修好;有评审意见就照着改",
+          "prompt": {
+            "template": "file:prompts/produce.md"
+          },
+          "inputs": {
+            "goal": "task.goal",
+            "case": "task",
+            "feedback": "judge.reasons"
+          },
+          "next": {
+            "to": "selfCheck"
+          }
+        },
+        {
+          "id": "selfCheck",
+          "kind": "run",
+          "category": "exec",
+          "impl": "registry://run/artifact-selfcheck",
+          "next": {
+            "to": "selfGate"
+          }
+        },
+        {
+          "id": "selfGate",
+          "kind": "check",
+          "on": {
+            "ok": {
+              "to": "judge"
+            },
+            "bad": {
+              "to": "budget"
+            }
+          },
+          "eval": "rule",
+          "rules": [
+            {
+              "when": {
+                "op": "eq",
+                "args": [
+                  {
+                    "var": "selfCheck.ok"
+                  },
+                  {
+                    "lit": true
+                  }
+                ]
+              },
+              "key": "ok"
+            }
+          ],
+          "default": "bad"
+        },
+        {
+          "id": "judge",
+          "kind": "run",
+          "category": "score",
+          "impl": "registry://run/artifact-judge",
+          "next": {
+            "to": "scoreGate"
+          }
+        },
+        {
+          "id": "scoreGate",
+          "kind": "check",
+          "on": {
+            "pass": "done",
+            "fail": {
+              "to": "budget"
+            }
+          },
+          "eval": "rule",
+          "rules": [
+            {
+              "when": {
+                "op": "ge",
+                "args": [
+                  {
+                    "var": "judge.score"
+                  },
+                  {
+                    "var": "iter.threshold"
+                  }
+                ]
+              },
+              "key": "pass"
+            }
+          ],
+          "default": "fail"
+        },
+        {
+          "id": "budget",
+          "kind": "check",
+          "on": {
+            "under": {
+              "to": "produce",
+              "loop": "retry",
+              "limit": 10
+            },
+            "over": {
+              "escalate": "human"
+            }
+          },
+          "writes": [
+            "tries"
+          ],
+          "eval": "limit",
+          "counter": "tries",
+          "max": "iter.retries",
+          "increment": true
+        }
+      ]
+    },
+    "policies": {
+      "resilience": {
+        "impl": "registry://resilience/watchdog-rotate",
+        "quota": {
+          "perModel": 2
+        }
+      }
+    },
+    "config": {
+      "model": "Grok-4.7",
+      "goal": "对真实世界的低分辨率照片做 4 倍超分:输出尺寸为原图的 4 倍,尽量恢复边缘、纹理、文字等细节,画面自然;不引入新问题(过锐白边、振铃、色块、噪点、涂抹感、颜色偏移);画面内容与原图一致,不重新生成;按逐题 rubric 对照高清参考图评判",
+      "threshold": 0.6,
+      "retries": 2,
+      "topic": "imagesr"
+    }
+  },
+  "governance": {
+    "profile": "research",
+    "disabled": [
+      "reviewerIsolation",
+      "holdoutSealed",
+      "gapGate",
+      "hardPrereqs",
+      "humanGate"
+    ]
+  },
+  "editable": [
+    "/iterator/config",
+    "/iterator/agents",
+    "/iterator/gates",
+    "/iterator/graph",
+    "/iterator/templates",
+    "/iterator/policies",
+    "file:**"
+  ]
+}

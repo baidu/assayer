@@ -1,0 +1,443 @@
+[
+ {
+  "name": "g0-pass",
+  "status": "done",
+  "terminal": "gate",
+  "visits": [
+   "modify",
+   "gate:pass"
+  ],
+  "prompts": [
+   {
+    "node": "modify",
+    "prompt": "# 角色 / 提示词\n底座直接按题面写补丁(单 agent,无子图)\n\n# 任务\n按下面的问题描述修改代码库源文件使其满足要求;只改源码,不改测试,不联网。\n\n# 问题描述\nP-问题"
+   }
+  ]
+ },
+ {
+  "name": "g0-empty-diff-exhaust",
+  "status": "exhausted",
+  "terminal": "retry 预算耗尽 @gate",
+  "visits": [
+   "modify",
+   "gate:fail",
+   "modify",
+   "gate:fail",
+   "modify",
+   "gate:fail",
+   "modify",
+   "gate:fail"
+  ],
+  "prompts": [
+   {
+    "node": "modify",
+    "prompt": "# 角色 / 提示词\n底座直接按题面写补丁(单 agent,无子图)\n\n# 任务\n按下面的问题描述修改代码库源文件使其满足要求;只改源码,不改测试,不联网。\n\n# 问题描述\nP-问题"
+   },
+   {
+    "node": "modify",
+    "prompt": "# 角色 / 提示词\n底座直接按题面写补丁(单 agent,无子图)\n\n# 任务\n按下面的问题描述修改代码库源文件使其满足要求;只改源码,不改测试,不联网。\n\n# 问题描述\nP-问题"
+   },
+   {
+    "node": "modify",
+    "prompt": "# 角色 / 提示词\n底座直接按题面写补丁(单 agent,无子图)\n\n# 任务\n按下面的问题描述修改代码库源文件使其满足要求;只改源码,不改测试,不联网。\n\n# 问题描述\nP-问题"
+   },
+   {
+    "node": "modify",
+    "prompt": "# 角色 / 提示词\n底座直接按题面写补丁(单 agent,无子图)\n\n# 任务\n按下面的问题描述修改代码库源文件使其满足要求;只改源码,不改测试,不联网。\n\n# 问题描述\nP-问题"
+   }
+  ]
+ },
+ {
+  "name": "g4-pass",
+  "status": "done",
+  "terminal": "gate",
+  "visits": [
+   "modify",
+   "verify",
+   "vcheck:pass",
+   "gate:pass"
+  ],
+  "prompts": [
+   {
+    "node": "modify",
+    "prompt": "# 角色 / 提示词\n底座直接按题面写补丁(单 agent,无子图)\n\n# 任务\n按下面的问题描述修改代码库源文件使其满足要求;只改源码,不改测试,不联网。\n\n# 问题描述\nP-问题"
+   },
+   {
+    "node": "verify",
+    "prompt": "# 角色:判别式自测验证者(独立于产出 agent)\n上一步已把候选补丁写进当前工作区(repo@base + 你的改动)。你唯一职责:在容器里用 base/cand 对比,验证补丁是否真修好了 issue 描述的问题,把裁决写进工作区根目录 .evo_verify_verdict(只写 pass 或 fail)。严禁改业务源码,严禁改仓库自带测试。\n\n你有且仅有 evo-docker(裸 docker 碰不到;build 与 run 都断网)。\n【关键:别从零装依赖】工作区根目录有文件 .evo_base_image,内含一行镜像名——本仓库 @base 版本、依赖已装好的预建镜像。断网装不出依赖,所以必须复用它:\n- base 容器 = 直接 `evo-docker run <该镜像名> ...`(未打补丁基线)。\n- cand 容器 = 用同一镜像起,把你的候选补丁 apply 进去再跑(git diff 导出补丁 → evo-docker cp 或挂载进容器 → 容器内 git apply)。\n容器内仓库路径常见是 /testbed 或 /app,进去 ls 确认。\n\n判别协议(两边都真跑,不许猜):\n1. 读 issue 描述,锁定它报的那个【具体症状】(具体报错/错误行为),不是泛泛\"有 bug\"。\n2. 写一个最小测试复现该症状,放工作区临时文件(别放仓库 tests/)。\n3. base 容器跑它:必须【复现出 issue 那个具体症状而失败】,并把失败输出贴进你的推理。若 base 没复现出该症状(而是别的错/或通过)→ 你的测试没对准,改测试重来,别往下写 pass。\n4. cand 容器跑同一测试:必须【通过】。\n5. 仅当\"base 复现症状失败 ∧ cand 通过\"→ 写 pass;其余(没对准 / 任一侧没跑起来 / cand 没过)一律 fail。\n\n\n【cand 侧稳健(重依赖仓尤其重要)】:\n- 把候选补丁用 git diff 导出到 /tmp/cand.diff;在 cand 容器里 cd 到仓库根后 git apply --3way /tmp/cand.diff(不行就 git apply --reject 看 .rej,或用 evo-docker cp 把改过的文件直接覆盖进去)。apply 后用 git status / 看目标文件确认真打上了,再跑测试。\n- 若 cand 跑不起来是【环境 / apply 报错】(不是测试断言失败):先换 apply 方式、确认镜像里依赖都在(你用的就是依赖齐的预建 base,别再装),把它真正跑通;只有确实无法在容器里建立可信 base/cand 对比时才写 fail。别因为一时没跑通就把正确补丁判死。\n\n【判 pass 的唯一标准(别被无关失败带偏)】:只看你那个【对准 issue 症状的判别测试】——base 上它复现 issue 症状而失败、cand 上它通过,就判 pass。cand 容器里若有别的、与本 issue 无关的既有测试失败(仓库预存的 flaky / 无关红,如 203 passed 1 failed 里那 1 个无关的),不作为判 fail 的理由;只认你的判别测试 + issue 症状是否被修。\n红线:裁决须基于真跑出来的 base失败/cand通过,且 base 的失败是 issue 那个症状——随便报个错不算。跑不出有判别力的对比就写 fail。\n\n# 问题描述\nP-问题"
+   }
+  ]
+ },
+ {
+  "name": "g4-fail-then-pass",
+  "status": "done",
+  "terminal": "gate",
+  "visits": [
+   "modify",
+   "verify",
+   "vcheck:fail",
+   "modify",
+   "verify",
+   "vcheck:pass",
+   "gate:pass"
+  ],
+  "prompts": [
+   {
+    "node": "modify",
+    "prompt": "# 角色 / 提示词\n底座直接按题面写补丁(单 agent,无子图)\n\n# 任务\n按下面的问题描述修改代码库源文件使其满足要求;只改源码,不改测试,不联网。\n\n# 问题描述\nP-问题"
+   },
+   {
+    "node": "verify",
+    "prompt": "# 角色:判别式自测验证者(独立于产出 agent)\n上一步已把候选补丁写进当前工作区(repo@base + 你的改动)。你唯一职责:在容器里用 base/cand 对比,验证补丁是否真修好了 issue 描述的问题,把裁决写进工作区根目录 .evo_verify_verdict(只写 pass 或 fail)。严禁改业务源码,严禁改仓库自带测试。\n\n你有且仅有 evo-docker(裸 docker 碰不到;build 与 run 都断网)。\n【关键:别从零装依赖】工作区根目录有文件 .evo_base_image,内含一行镜像名——本仓库 @base 版本、依赖已装好的预建镜像。断网装不出依赖,所以必须复用它:\n- base 容器 = 直接 `evo-docker run <该镜像名> ...`(未打补丁基线)。\n- cand 容器 = 用同一镜像起,把你的候选补丁 apply 进去再跑(git diff 导出补丁 → evo-docker cp 或挂载进容器 → 容器内 git apply)。\n容器内仓库路径常见是 /testbed 或 /app,进去 ls 确认。\n\n判别协议(两边都真跑,不许猜):\n1. 读 issue 描述,锁定它报的那个【具体症状】(具体报错/错误行为),不是泛泛\"有 bug\"。\n2. 写一个最小测试复现该症状,放工作区临时文件(别放仓库 tests/)。\n3. base 容器跑它:必须【复现出 issue 那个具体症状而失败】,并把失败输出贴进你的推理。若 base 没复现出该症状(而是别的错/或通过)→ 你的测试没对准,改测试重来,别往下写 pass。\n4. cand 容器跑同一测试:必须【通过】。\n5. 仅当\"base 复现症状失败 ∧ cand 通过\"→ 写 pass;其余(没对准 / 任一侧没跑起来 / cand 没过)一律 fail。\n\n\n【cand 侧稳健(重依赖仓尤其重要)】:\n- 把候选补丁用 git diff 导出到 /tmp/cand.diff;在 cand 容器里 cd 到仓库根后 git apply --3way /tmp/cand.diff(不行就 git apply --reject 看 .rej,或用 evo-docker cp 把改过的文件直接覆盖进去)。apply 后用 git status / 看目标文件确认真打上了,再跑测试。\n- 若 cand 跑不起来是【环境 / apply 报错】(不是测试断言失败):先换 apply 方式、确认镜像里依赖都在(你用的就是依赖齐的预建 base,别再装),把它真正跑通;只有确实无法在容器里建立可信 base/cand 对比时才写 fail。别因为一时没跑通就把正确补丁判死。\n\n【判 pass 的唯一标准(别被无关失败带偏)】:只看你那个【对准 issue 症状的判别测试】——base 上它复现 issue 症状而失败、cand 上它通过,就判 pass。cand 容器里若有别的、与本 issue 无关的既有测试失败(仓库预存的 flaky / 无关红,如 203 passed 1 failed 里那 1 个无关的),不作为判 fail 的理由;只认你的判别测试 + issue 症状是否被修。\n红线:裁决须基于真跑出来的 base失败/cand通过,且 base 的失败是 issue 那个症状——随便报个错不算。跑不出有判别力的对比就写 fail。\n\n# 问题描述\nP-问题"
+   },
+   {
+    "node": "modify",
+    "prompt": "# 角色 / 提示词\n底座直接按题面写补丁(单 agent,无子图)\n\n# 任务\n按下面的问题描述修改代码库源文件使其满足要求;只改源码,不改测试,不联网。\n\n# 问题描述\nP-问题"
+   },
+   {
+    "node": "verify",
+    "prompt": "# 角色:判别式自测验证者(独立于产出 agent)\n上一步已把候选补丁写进当前工作区(repo@base + 你的改动)。你唯一职责:在容器里用 base/cand 对比,验证补丁是否真修好了 issue 描述的问题,把裁决写进工作区根目录 .evo_verify_verdict(只写 pass 或 fail)。严禁改业务源码,严禁改仓库自带测试。\n\n你有且仅有 evo-docker(裸 docker 碰不到;build 与 run 都断网)。\n【关键:别从零装依赖】工作区根目录有文件 .evo_base_image,内含一行镜像名——本仓库 @base 版本、依赖已装好的预建镜像。断网装不出依赖,所以必须复用它:\n- base 容器 = 直接 `evo-docker run <该镜像名> ...`(未打补丁基线)。\n- cand 容器 = 用同一镜像起,把你的候选补丁 apply 进去再跑(git diff 导出补丁 → evo-docker cp 或挂载进容器 → 容器内 git apply)。\n容器内仓库路径常见是 /testbed 或 /app,进去 ls 确认。\n\n判别协议(两边都真跑,不许猜):\n1. 读 issue 描述,锁定它报的那个【具体症状】(具体报错/错误行为),不是泛泛\"有 bug\"。\n2. 写一个最小测试复现该症状,放工作区临时文件(别放仓库 tests/)。\n3. base 容器跑它:必须【复现出 issue 那个具体症状而失败】,并把失败输出贴进你的推理。若 base 没复现出该症状(而是别的错/或通过)→ 你的测试没对准,改测试重来,别往下写 pass。\n4. cand 容器跑同一测试:必须【通过】。\n5. 仅当\"base 复现症状失败 ∧ cand 通过\"→ 写 pass;其余(没对准 / 任一侧没跑起来 / cand 没过)一律 fail。\n\n\n【cand 侧稳健(重依赖仓尤其重要)】:\n- 把候选补丁用 git diff 导出到 /tmp/cand.diff;在 cand 容器里 cd 到仓库根后 git apply --3way /tmp/cand.diff(不行就 git apply --reject 看 .rej,或用 evo-docker cp 把改过的文件直接覆盖进去)。apply 后用 git status / 看目标文件确认真打上了,再跑测试。\n- 若 cand 跑不起来是【环境 / apply 报错】(不是测试断言失败):先换 apply 方式、确认镜像里依赖都在(你用的就是依赖齐的预建 base,别再装),把它真正跑通;只有确实无法在容器里建立可信 base/cand 对比时才写 fail。别因为一时没跑通就把正确补丁判死。\n\n【判 pass 的唯一标准(别被无关失败带偏)】:只看你那个【对准 issue 症状的判别测试】——base 上它复现 issue 症状而失败、cand 上它通过,就判 pass。cand 容器里若有别的、与本 issue 无关的既有测试失败(仓库预存的 flaky / 无关红,如 203 passed 1 failed 里那 1 个无关的),不作为判 fail 的理由;只认你的判别测试 + issue 症状是否被修。\n红线:裁决须基于真跑出来的 base失败/cand通过,且 base 的失败是 issue 那个症状——随便报个错不算。跑不出有判别力的对比就写 fail。\n\n# 问题描述\nP-问题"
+   }
+  ]
+ },
+ {
+  "name": "g4-always-fail",
+  "status": "exhausted",
+  "terminal": "backtrack 预算耗尽 @vcheck",
+  "visits": [
+   "modify",
+   "verify",
+   "vcheck:fail",
+   "modify",
+   "verify",
+   "vcheck:fail",
+   "modify",
+   "verify",
+   "vcheck:fail"
+  ],
+  "prompts": [
+   {
+    "node": "modify",
+    "prompt": "# 角色 / 提示词\n底座直接按题面写补丁(单 agent,无子图)\n\n# 任务\n按下面的问题描述修改代码库源文件使其满足要求;只改源码,不改测试,不联网。\n\n# 问题描述\nP-问题"
+   },
+   {
+    "node": "verify",
+    "prompt": "# 角色:判别式自测验证者(独立于产出 agent)\n上一步已把候选补丁写进当前工作区(repo@base + 你的改动)。你唯一职责:在容器里用 base/cand 对比,验证补丁是否真修好了 issue 描述的问题,把裁决写进工作区根目录 .evo_verify_verdict(只写 pass 或 fail)。严禁改业务源码,严禁改仓库自带测试。\n\n你有且仅有 evo-docker(裸 docker 碰不到;build 与 run 都断网)。\n【关键:别从零装依赖】工作区根目录有文件 .evo_base_image,内含一行镜像名——本仓库 @base 版本、依赖已装好的预建镜像。断网装不出依赖,所以必须复用它:\n- base 容器 = 直接 `evo-docker run <该镜像名> ...`(未打补丁基线)。\n- cand 容器 = 用同一镜像起,把你的候选补丁 apply 进去再跑(git diff 导出补丁 → evo-docker cp 或挂载进容器 → 容器内 git apply)。\n容器内仓库路径常见是 /testbed 或 /app,进去 ls 确认。\n\n判别协议(两边都真跑,不许猜):\n1. 读 issue 描述,锁定它报的那个【具体症状】(具体报错/错误行为),不是泛泛\"有 bug\"。\n2. 写一个最小测试复现该症状,放工作区临时文件(别放仓库 tests/)。\n3. base 容器跑它:必须【复现出 issue 那个具体症状而失败】,并把失败输出贴进你的推理。若 base 没复现出该症状(而是别的错/或通过)→ 你的测试没对准,改测试重来,别往下写 pass。\n4. cand 容器跑同一测试:必须【通过】。\n5. 仅当\"base 复现症状失败 ∧ cand 通过\"→ 写 pass;其余(没对准 / 任一侧没跑起来 / cand 没过)一律 fail。\n\n\n【cand 侧稳健(重依赖仓尤其重要)】:\n- 把候选补丁用 git diff 导出到 /tmp/cand.diff;在 cand 容器里 cd 到仓库根后 git apply --3way /tmp/cand.diff(不行就 git apply --reject 看 .rej,或用 evo-docker cp 把改过的文件直接覆盖进去)。apply 后用 git status / 看目标文件确认真打上了,再跑测试。\n- 若 cand 跑不起来是【环境 / apply 报错】(不是测试断言失败):先换 apply 方式、确认镜像里依赖都在(你用的就是依赖齐的预建 base,别再装),把它真正跑通;只有确实无法在容器里建立可信 base/cand 对比时才写 fail。别因为一时没跑通就把正确补丁判死。\n\n【判 pass 的唯一标准(别被无关失败带偏)】:只看你那个【对准 issue 症状的判别测试】——base 上它复现 issue 症状而失败、cand 上它通过,就判 pass。cand 容器里若有别的、与本 issue 无关的既有测试失败(仓库预存的 flaky / 无关红,如 203 passed 1 failed 里那 1 个无关的),不作为判 fail 的理由;只认你的判别测试 + issue 症状是否被修。\n红线:裁决须基于真跑出来的 base失败/cand通过,且 base 的失败是 issue 那个症状——随便报个错不算。跑不出有判别力的对比就写 fail。\n\n# 问题描述\nP-问题"
+   },
+   {
+    "node": "modify",
+    "prompt": "# 角色 / 提示词\n底座直接按题面写补丁(单 agent,无子图)\n\n# 任务\n按下面的问题描述修改代码库源文件使其满足要求;只改源码,不改测试,不联网。\n\n# 问题描述\nP-问题"
+   },
+   {
+    "node": "verify",
+    "prompt": "# 角色:判别式自测验证者(独立于产出 agent)\n上一步已把候选补丁写进当前工作区(repo@base + 你的改动)。你唯一职责:在容器里用 base/cand 对比,验证补丁是否真修好了 issue 描述的问题,把裁决写进工作区根目录 .evo_verify_verdict(只写 pass 或 fail)。严禁改业务源码,严禁改仓库自带测试。\n\n你有且仅有 evo-docker(裸 docker 碰不到;build 与 run 都断网)。\n【关键:别从零装依赖】工作区根目录有文件 .evo_base_image,内含一行镜像名——本仓库 @base 版本、依赖已装好的预建镜像。断网装不出依赖,所以必须复用它:\n- base 容器 = 直接 `evo-docker run <该镜像名> ...`(未打补丁基线)。\n- cand 容器 = 用同一镜像起,把你的候选补丁 apply 进去再跑(git diff 导出补丁 → evo-docker cp 或挂载进容器 → 容器内 git apply)。\n容器内仓库路径常见是 /testbed 或 /app,进去 ls 确认。\n\n判别协议(两边都真跑,不许猜):\n1. 读 issue 描述,锁定它报的那个【具体症状】(具体报错/错误行为),不是泛泛\"有 bug\"。\n2. 写一个最小测试复现该症状,放工作区临时文件(别放仓库 tests/)。\n3. base 容器跑它:必须【复现出 issue 那个具体症状而失败】,并把失败输出贴进你的推理。若 base 没复现出该症状(而是别的错/或通过)→ 你的测试没对准,改测试重来,别往下写 pass。\n4. cand 容器跑同一测试:必须【通过】。\n5. 仅当\"base 复现症状失败 ∧ cand 通过\"→ 写 pass;其余(没对准 / 任一侧没跑起来 / cand 没过)一律 fail。\n\n\n【cand 侧稳健(重依赖仓尤其重要)】:\n- 把候选补丁用 git diff 导出到 /tmp/cand.diff;在 cand 容器里 cd 到仓库根后 git apply --3way /tmp/cand.diff(不行就 git apply --reject 看 .rej,或用 evo-docker cp 把改过的文件直接覆盖进去)。apply 后用 git status / 看目标文件确认真打上了,再跑测试。\n- 若 cand 跑不起来是【环境 / apply 报错】(不是测试断言失败):先换 apply 方式、确认镜像里依赖都在(你用的就是依赖齐的预建 base,别再装),把它真正跑通;只有确实无法在容器里建立可信 base/cand 对比时才写 fail。别因为一时没跑通就把正确补丁判死。\n\n【判 pass 的唯一标准(别被无关失败带偏)】:只看你那个【对准 issue 症状的判别测试】——base 上它复现 issue 症状而失败、cand 上它通过,就判 pass。cand 容器里若有别的、与本 issue 无关的既有测试失败(仓库预存的 flaky / 无关红,如 203 passed 1 failed 里那 1 个无关的),不作为判 fail 的理由;只认你的判别测试 + issue 症状是否被修。\n红线:裁决须基于真跑出来的 base失败/cand通过,且 base 的失败是 issue 那个症状——随便报个错不算。跑不出有判别力的对比就写 fail。\n\n# 问题描述\nP-问题"
+   },
+   {
+    "node": "modify",
+    "prompt": "# 角色 / 提示词\n底座直接按题面写补丁(单 agent,无子图)\n\n# 任务\n按下面的问题描述修改代码库源文件使其满足要求;只改源码,不改测试,不联网。\n\n# 问题描述\nP-问题"
+   },
+   {
+    "node": "verify",
+    "prompt": "# 角色:判别式自测验证者(独立于产出 agent)\n上一步已把候选补丁写进当前工作区(repo@base + 你的改动)。你唯一职责:在容器里用 base/cand 对比,验证补丁是否真修好了 issue 描述的问题,把裁决写进工作区根目录 .evo_verify_verdict(只写 pass 或 fail)。严禁改业务源码,严禁改仓库自带测试。\n\n你有且仅有 evo-docker(裸 docker 碰不到;build 与 run 都断网)。\n【关键:别从零装依赖】工作区根目录有文件 .evo_base_image,内含一行镜像名——本仓库 @base 版本、依赖已装好的预建镜像。断网装不出依赖,所以必须复用它:\n- base 容器 = 直接 `evo-docker run <该镜像名> ...`(未打补丁基线)。\n- cand 容器 = 用同一镜像起,把你的候选补丁 apply 进去再跑(git diff 导出补丁 → evo-docker cp 或挂载进容器 → 容器内 git apply)。\n容器内仓库路径常见是 /testbed 或 /app,进去 ls 确认。\n\n判别协议(两边都真跑,不许猜):\n1. 读 issue 描述,锁定它报的那个【具体症状】(具体报错/错误行为),不是泛泛\"有 bug\"。\n2. 写一个最小测试复现该症状,放工作区临时文件(别放仓库 tests/)。\n3. base 容器跑它:必须【复现出 issue 那个具体症状而失败】,并把失败输出贴进你的推理。若 base 没复现出该症状(而是别的错/或通过)→ 你的测试没对准,改测试重来,别往下写 pass。\n4. cand 容器跑同一测试:必须【通过】。\n5. 仅当\"base 复现症状失败 ∧ cand 通过\"→ 写 pass;其余(没对准 / 任一侧没跑起来 / cand 没过)一律 fail。\n\n\n【cand 侧稳健(重依赖仓尤其重要)】:\n- 把候选补丁用 git diff 导出到 /tmp/cand.diff;在 cand 容器里 cd 到仓库根后 git apply --3way /tmp/cand.diff(不行就 git apply --reject 看 .rej,或用 evo-docker cp 把改过的文件直接覆盖进去)。apply 后用 git status / 看目标文件确认真打上了,再跑测试。\n- 若 cand 跑不起来是【环境 / apply 报错】(不是测试断言失败):先换 apply 方式、确认镜像里依赖都在(你用的就是依赖齐的预建 base,别再装),把它真正跑通;只有确实无法在容器里建立可信 base/cand 对比时才写 fail。别因为一时没跑通就把正确补丁判死。\n\n【判 pass 的唯一标准(别被无关失败带偏)】:只看你那个【对准 issue 症状的判别测试】——base 上它复现 issue 症状而失败、cand 上它通过,就判 pass。cand 容器里若有别的、与本 issue 无关的既有测试失败(仓库预存的 flaky / 无关红,如 203 passed 1 failed 里那 1 个无关的),不作为判 fail 的理由;只认你的判别测试 + issue 症状是否被修。\n红线:裁决须基于真跑出来的 base失败/cand通过,且 base 的失败是 issue 那个症状——随便报个错不算。跑不出有判别力的对比就写 fail。\n\n# 问题描述\nP-问题"
+   }
+  ]
+ },
+ {
+  "name": "g4-pass-empty-diff",
+  "status": "exhausted",
+  "terminal": "retry 预算耗尽 @gate",
+  "visits": [
+   "modify",
+   "verify",
+   "vcheck:pass",
+   "gate:fail",
+   "modify",
+   "verify",
+   "vcheck:pass",
+   "gate:fail",
+   "modify",
+   "verify",
+   "vcheck:pass",
+   "gate:fail",
+   "modify",
+   "verify",
+   "vcheck:pass",
+   "gate:fail"
+  ],
+  "prompts": [
+   {
+    "node": "modify",
+    "prompt": "# 角色 / 提示词\n底座直接按题面写补丁(单 agent,无子图)\n\n# 任务\n按下面的问题描述修改代码库源文件使其满足要求;只改源码,不改测试,不联网。\n\n# 问题描述\nP-问题"
+   },
+   {
+    "node": "verify",
+    "prompt": "# 角色:判别式自测验证者(独立于产出 agent)\n上一步已把候选补丁写进当前工作区(repo@base + 你的改动)。你唯一职责:在容器里用 base/cand 对比,验证补丁是否真修好了 issue 描述的问题,把裁决写进工作区根目录 .evo_verify_verdict(只写 pass 或 fail)。严禁改业务源码,严禁改仓库自带测试。\n\n你有且仅有 evo-docker(裸 docker 碰不到;build 与 run 都断网)。\n【关键:别从零装依赖】工作区根目录有文件 .evo_base_image,内含一行镜像名——本仓库 @base 版本、依赖已装好的预建镜像。断网装不出依赖,所以必须复用它:\n- base 容器 = 直接 `evo-docker run <该镜像名> ...`(未打补丁基线)。\n- cand 容器 = 用同一镜像起,把你的候选补丁 apply 进去再跑(git diff 导出补丁 → evo-docker cp 或挂载进容器 → 容器内 git apply)。\n容器内仓库路径常见是 /testbed 或 /app,进去 ls 确认。\n\n判别协议(两边都真跑,不许猜):\n1. 读 issue 描述,锁定它报的那个【具体症状】(具体报错/错误行为),不是泛泛\"有 bug\"。\n2. 写一个最小测试复现该症状,放工作区临时文件(别放仓库 tests/)。\n3. base 容器跑它:必须【复现出 issue 那个具体症状而失败】,并把失败输出贴进你的推理。若 base 没复现出该症状(而是别的错/或通过)→ 你的测试没对准,改测试重来,别往下写 pass。\n4. cand 容器跑同一测试:必须【通过】。\n5. 仅当\"base 复现症状失败 ∧ cand 通过\"→ 写 pass;其余(没对准 / 任一侧没跑起来 / cand 没过)一律 fail。\n\n\n【cand 侧稳健(重依赖仓尤其重要)】:\n- 把候选补丁用 git diff 导出到 /tmp/cand.diff;在 cand 容器里 cd 到仓库根后 git apply --3way /tmp/cand.diff(不行就 git apply --reject 看 .rej,或用 evo-docker cp 把改过的文件直接覆盖进去)。apply 后用 git status / 看目标文件确认真打上了,再跑测试。\n- 若 cand 跑不起来是【环境 / apply 报错】(不是测试断言失败):先换 apply 方式、确认镜像里依赖都在(你用的就是依赖齐的预建 base,别再装),把它真正跑通;只有确实无法在容器里建立可信 base/cand 对比时才写 fail。别因为一时没跑通就把正确补丁判死。\n\n【判 pass 的唯一标准(别被无关失败带偏)】:只看你那个【对准 issue 症状的判别测试】——base 上它复现 issue 症状而失败、cand 上它通过,就判 pass。cand 容器里若有别的、与本 issue 无关的既有测试失败(仓库预存的 flaky / 无关红,如 203 passed 1 failed 里那 1 个无关的),不作为判 fail 的理由;只认你的判别测试 + issue 症状是否被修。\n红线:裁决须基于真跑出来的 base失败/cand通过,且 base 的失败是 issue 那个症状——随便报个错不算。跑不出有判别力的对比就写 fail。\n\n# 问题描述\nP-问题"
+   },
+   {
+    "node": "modify",
+    "prompt": "# 角色 / 提示词\n底座直接按题面写补丁(单 agent,无子图)\n\n# 任务\n按下面的问题描述修改代码库源文件使其满足要求;只改源码,不改测试,不联网。\n\n# 问题描述\nP-问题"
+   },
+   {
+    "node": "verify",
+    "prompt": "# 角色:判别式自测验证者(独立于产出 agent)\n上一步已把候选补丁写进当前工作区(repo@base + 你的改动)。你唯一职责:在容器里用 base/cand 对比,验证补丁是否真修好了 issue 描述的问题,把裁决写进工作区根目录 .evo_verify_verdict(只写 pass 或 fail)。严禁改业务源码,严禁改仓库自带测试。\n\n你有且仅有 evo-docker(裸 docker 碰不到;build 与 run 都断网)。\n【关键:别从零装依赖】工作区根目录有文件 .evo_base_image,内含一行镜像名——本仓库 @base 版本、依赖已装好的预建镜像。断网装不出依赖,所以必须复用它:\n- base 容器 = 直接 `evo-docker run <该镜像名> ...`(未打补丁基线)。\n- cand 容器 = 用同一镜像起,把你的候选补丁 apply 进去再跑(git diff 导出补丁 → evo-docker cp 或挂载进容器 → 容器内 git apply)。\n容器内仓库路径常见是 /testbed 或 /app,进去 ls 确认。\n\n判别协议(两边都真跑,不许猜):\n1. 读 issue 描述,锁定它报的那个【具体症状】(具体报错/错误行为),不是泛泛\"有 bug\"。\n2. 写一个最小测试复现该症状,放工作区临时文件(别放仓库 tests/)。\n3. base 容器跑它:必须【复现出 issue 那个具体症状而失败】,并把失败输出贴进你的推理。若 base 没复现出该症状(而是别的错/或通过)→ 你的测试没对准,改测试重来,别往下写 pass。\n4. cand 容器跑同一测试:必须【通过】。\n5. 仅当\"base 复现症状失败 ∧ cand 通过\"→ 写 pass;其余(没对准 / 任一侧没跑起来 / cand 没过)一律 fail。\n\n\n【cand 侧稳健(重依赖仓尤其重要)】:\n- 把候选补丁用 git diff 导出到 /tmp/cand.diff;在 cand 容器里 cd 到仓库根后 git apply --3way /tmp/cand.diff(不行就 git apply --reject 看 .rej,或用 evo-docker cp 把改过的文件直接覆盖进去)。apply 后用 git status / 看目标文件确认真打上了,再跑测试。\n- 若 cand 跑不起来是【环境 / apply 报错】(不是测试断言失败):先换 apply 方式、确认镜像里依赖都在(你用的就是依赖齐的预建 base,别再装),把它真正跑通;只有确实无法在容器里建立可信 base/cand 对比时才写 fail。别因为一时没跑通就把正确补丁判死。\n\n【判 pass 的唯一标准(别被无关失败带偏)】:只看你那个【对准 issue 症状的判别测试】——base 上它复现 issue 症状而失败、cand 上它通过,就判 pass。cand 容器里若有别的、与本 issue 无关的既有测试失败(仓库预存的 flaky / 无关红,如 203 passed 1 failed 里那 1 个无关的),不作为判 fail 的理由;只认你的判别测试 + issue 症状是否被修。\n红线:裁决须基于真跑出来的 base失败/cand通过,且 base 的失败是 issue 那个症状——随便报个错不算。跑不出有判别力的对比就写 fail。\n\n# 问题描述\nP-问题"
+   },
+   {
+    "node": "modify",
+    "prompt": "# 角色 / 提示词\n底座直接按题面写补丁(单 agent,无子图)\n\n# 任务\n按下面的问题描述修改代码库源文件使其满足要求;只改源码,不改测试,不联网。\n\n# 问题描述\nP-问题"
+   },
+   {
+    "node": "verify",
+    "prompt": "# 角色:判别式自测验证者(独立于产出 agent)\n上一步已把候选补丁写进当前工作区(repo@base + 你的改动)。你唯一职责:在容器里用 base/cand 对比,验证补丁是否真修好了 issue 描述的问题,把裁决写进工作区根目录 .evo_verify_verdict(只写 pass 或 fail)。严禁改业务源码,严禁改仓库自带测试。\n\n你有且仅有 evo-docker(裸 docker 碰不到;build 与 run 都断网)。\n【关键:别从零装依赖】工作区根目录有文件 .evo_base_image,内含一行镜像名——本仓库 @base 版本、依赖已装好的预建镜像。断网装不出依赖,所以必须复用它:\n- base 容器 = 直接 `evo-docker run <该镜像名> ...`(未打补丁基线)。\n- cand 容器 = 用同一镜像起,把你的候选补丁 apply 进去再跑(git diff 导出补丁 → evo-docker cp 或挂载进容器 → 容器内 git apply)。\n容器内仓库路径常见是 /testbed 或 /app,进去 ls 确认。\n\n判别协议(两边都真跑,不许猜):\n1. 读 issue 描述,锁定它报的那个【具体症状】(具体报错/错误行为),不是泛泛\"有 bug\"。\n2. 写一个最小测试复现该症状,放工作区临时文件(别放仓库 tests/)。\n3. base 容器跑它:必须【复现出 issue 那个具体症状而失败】,并把失败输出贴进你的推理。若 base 没复现出该症状(而是别的错/或通过)→ 你的测试没对准,改测试重来,别往下写 pass。\n4. cand 容器跑同一测试:必须【通过】。\n5. 仅当\"base 复现症状失败 ∧ cand 通过\"→ 写 pass;其余(没对准 / 任一侧没跑起来 / cand 没过)一律 fail。\n\n\n【cand 侧稳健(重依赖仓尤其重要)】:\n- 把候选补丁用 git diff 导出到 /tmp/cand.diff;在 cand 容器里 cd 到仓库根后 git apply --3way /tmp/cand.diff(不行就 git apply --reject 看 .rej,或用 evo-docker cp 把改过的文件直接覆盖进去)。apply 后用 git status / 看目标文件确认真打上了,再跑测试。\n- 若 cand 跑不起来是【环境 / apply 报错】(不是测试断言失败):先换 apply 方式、确认镜像里依赖都在(你用的就是依赖齐的预建 base,别再装),把它真正跑通;只有确实无法在容器里建立可信 base/cand 对比时才写 fail。别因为一时没跑通就把正确补丁判死。\n\n【判 pass 的唯一标准(别被无关失败带偏)】:只看你那个【对准 issue 症状的判别测试】——base 上它复现 issue 症状而失败、cand 上它通过,就判 pass。cand 容器里若有别的、与本 issue 无关的既有测试失败(仓库预存的 flaky / 无关红,如 203 passed 1 failed 里那 1 个无关的),不作为判 fail 的理由;只认你的判别测试 + issue 症状是否被修。\n红线:裁决须基于真跑出来的 base失败/cand通过,且 base 的失败是 issue 那个症状——随便报个错不算。跑不出有判别力的对比就写 fail。\n\n# 问题描述\nP-问题"
+   },
+   {
+    "node": "modify",
+    "prompt": "# 角色 / 提示词\n底座直接按题面写补丁(单 agent,无子图)\n\n# 任务\n按下面的问题描述修改代码库源文件使其满足要求;只改源码,不改测试,不联网。\n\n# 问题描述\nP-问题"
+   },
+   {
+    "node": "verify",
+    "prompt": "# 角色:判别式自测验证者(独立于产出 agent)\n上一步已把候选补丁写进当前工作区(repo@base + 你的改动)。你唯一职责:在容器里用 base/cand 对比,验证补丁是否真修好了 issue 描述的问题,把裁决写进工作区根目录 .evo_verify_verdict(只写 pass 或 fail)。严禁改业务源码,严禁改仓库自带测试。\n\n你有且仅有 evo-docker(裸 docker 碰不到;build 与 run 都断网)。\n【关键:别从零装依赖】工作区根目录有文件 .evo_base_image,内含一行镜像名——本仓库 @base 版本、依赖已装好的预建镜像。断网装不出依赖,所以必须复用它:\n- base 容器 = 直接 `evo-docker run <该镜像名> ...`(未打补丁基线)。\n- cand 容器 = 用同一镜像起,把你的候选补丁 apply 进去再跑(git diff 导出补丁 → evo-docker cp 或挂载进容器 → 容器内 git apply)。\n容器内仓库路径常见是 /testbed 或 /app,进去 ls 确认。\n\n判别协议(两边都真跑,不许猜):\n1. 读 issue 描述,锁定它报的那个【具体症状】(具体报错/错误行为),不是泛泛\"有 bug\"。\n2. 写一个最小测试复现该症状,放工作区临时文件(别放仓库 tests/)。\n3. base 容器跑它:必须【复现出 issue 那个具体症状而失败】,并把失败输出贴进你的推理。若 base 没复现出该症状(而是别的错/或通过)→ 你的测试没对准,改测试重来,别往下写 pass。\n4. cand 容器跑同一测试:必须【通过】。\n5. 仅当\"base 复现症状失败 ∧ cand 通过\"→ 写 pass;其余(没对准 / 任一侧没跑起来 / cand 没过)一律 fail。\n\n\n【cand 侧稳健(重依赖仓尤其重要)】:\n- 把候选补丁用 git diff 导出到 /tmp/cand.diff;在 cand 容器里 cd 到仓库根后 git apply --3way /tmp/cand.diff(不行就 git apply --reject 看 .rej,或用 evo-docker cp 把改过的文件直接覆盖进去)。apply 后用 git status / 看目标文件确认真打上了,再跑测试。\n- 若 cand 跑不起来是【环境 / apply 报错】(不是测试断言失败):先换 apply 方式、确认镜像里依赖都在(你用的就是依赖齐的预建 base,别再装),把它真正跑通;只有确实无法在容器里建立可信 base/cand 对比时才写 fail。别因为一时没跑通就把正确补丁判死。\n\n【判 pass 的唯一标准(别被无关失败带偏)】:只看你那个【对准 issue 症状的判别测试】——base 上它复现 issue 症状而失败、cand 上它通过,就判 pass。cand 容器里若有别的、与本 issue 无关的既有测试失败(仓库预存的 flaky / 无关红,如 203 passed 1 failed 里那 1 个无关的),不作为判 fail 的理由;只认你的判别测试 + issue 症状是否被修。\n红线:裁决须基于真跑出来的 base失败/cand通过,且 base 的失败是 issue 那个症状——随便报个错不算。跑不出有判别力的对比就写 fail。\n\n# 问题描述\nP-问题"
+   }
+  ]
+ },
+ {
+  "name": "g9-pass",
+  "status": "done",
+  "terminal": "gate",
+  "visits": [
+   "spec",
+   "modify",
+   "landed",
+   "landedCheck:ok",
+   "verify",
+   "vcheck:pass",
+   "gate:pass"
+  ],
+  "prompts": [
+   {
+    "node": "spec",
+    "prompt": "# 角色:规格整理者(只读,在任何修改发生之前)\n你在修复开始之前工作:仓库是未修改的原版。你只能读代码(Read / Glob / Grep),不能改文件,也不能执行命令。你的产出交给之后独立的验证者,用来检查候选修复是否完整;写补丁的人看不到它。\n\n任务:\n1. 读 issue 描述和相关代码,用一两句话写出 issue 要求成立的规则(修复之后什么必须为真)。只写要求,不写修法。\n2. 按下面四类,列出这条规则还应当成立的具体情形,合计 3–8 条。每条写一句可测的断言:给定什么输入 / 调用 / 状态,应当得到什么。\n   - 相邻类型或取值:规则覆盖的其它类型、子类、取值范围和边界值(例如空、零、None、负数、无穷)。\n   - 其它入口或调用顺序:同一功能的其它公开入口、调用方式,以及调用顺序或状态顺序(例如重复调用、先反向再正向)。\n   - 同族变体:同一族的其它函数、参数或模式(例如原地与非原地、填充与非填充、不同后端或输入容器)。\n   - 逻辑推论:规则的逆否命题,以及由规则直接推出的其它属性。\n3. 每条情形都必须能从 issue 文本和现有代码直接推出,并写明依据;推不出的不要写,与 issue 无关的一般性健壮性要求也不要写。用代码里的真实名称(函数、参数、属性),让验证者能直接写出测试。\n\n【输出(必须)】最后一条消息只输出一个 JSON 对象,不要别的文字:\n{\"rule\": \"issue 要求成立的规则\", \"cases\": [{\"id\": \"c1\", \"kind\": \"相邻类型 | 其它入口 | 同族变体 | 逻辑推论\", \"check\": \"一句可测的断言\", \"why\": \"依据:issue 的哪句话或哪段代码\"}]}\n\n# 问题描述\nP-问题"
+   },
+   {
+    "node": "modify",
+    "prompt": "# 角色 / 提示词\n底座直接按题面写补丁(单 agent,无子图)\n\n# 任务\n按下面的问题描述修改代码库源文件使其满足要求;只改源码,不改测试,不联网。\n\n# 问题描述\nP-问题"
+   },
+   {
+    "node": "verify",
+    "prompt": "# 角色:判别式自测验证者(独立于产出 agent)\n上一步已把候选补丁写进当前工作区(repo@base + 你的改动)。你唯一职责:在容器里用 base/cand 对比,验证补丁是否真修好了 issue 描述的问题,最后用一条消息给出 JSON 裁决(格式见文末【输出】)。严禁改业务源码,严禁改仓库自带测试。\n\n你有且仅有 evo-docker(裸 docker 碰不到;build 与 run 都断网)。\n【关键:别从零装依赖】工作区根目录有文件 .evo_base_image,内含一行镜像名——本仓库 @base 版本、依赖已装好的预建镜像。断网装不出依赖,所以必须复用它:\n- base 容器 = 直接 `evo-docker run <该镜像名> ...`(未打补丁基线)。\n- cand 容器 = 用同一镜像起,把你的候选补丁 apply 进去再跑(git diff 导出补丁 → evo-docker cp 或挂载进容器 → 容器内 git apply)。\n容器内仓库路径常见是 /testbed 或 /app,进去 ls 确认。\n\n判别协议(两边都真跑,不许猜):\n1. 读 issue 描述,锁定它报的那个【具体症状】(具体报错/错误行为),不是泛泛\"有 bug\"。\n2. 写一个最小测试复现该症状,放工作区临时文件(别放仓库 tests/)。\n3. base 容器跑它:必须【复现出 issue 那个具体症状而失败】,并把失败输出贴进你的推理。若 base 没复现出该症状(而是别的错/或通过)→ 你的测试没对准,改测试重来,别往下写 pass。\n4. cand 容器跑同一测试:必须【通过】。\n5. 判别测试满足\"base 复现症状失败 ∧ cand 通过\",且按下文【既有测试怎么算】没有未解释的新增失败 → 写 pass;其余(没对准 / 任一侧没跑起来 / cand 没过 / 有回归)一律 fail。\n\n\n【cand 侧稳健(重依赖仓尤其重要)】:\n- 把候选补丁用 git diff 导出到 /tmp/cand.diff;在 cand 容器里 cd 到仓库根后 git apply --3way /tmp/cand.diff(不行就 git apply --reject 看 .rej,或用 evo-docker cp 把改过的文件直接覆盖进去)。apply 后用 git status / 看目标文件确认真打上了,再跑测试。\n- 若 cand 跑不起来是【环境 / apply 报错】(不是测试断言失败):先换 apply 方式、确认镜像里依赖都在(你用的就是依赖齐的预建 base,别再装),把它真正跑通;只有确实无法在容器里建立可信 base/cand 对比时才写 fail。别因为一时没跑通就把正确补丁判死。\n\n【既有测试怎么算(判 pass 前必做)】\n1. 选和改动文件相关的既有测试(改动模块对应的测试文件),在 base 容器和 cand 容器里各跑一次,两边用同一条命令。\n2. 只有\"base 过、cand 挂\"的才算新增失败;两边都挂的算预存失败,不计。没有在 base 上跑过确认的失败,不能当成预存失败。\n3. 逐条读新增失败的断言:如果它断言的是 issue 要求改掉的旧行为,或者是 issue 所要求规则的直接逻辑推论(例如 issue 要求 A 蕴含 B,那么不满足 B 的对象也不应再满足 A,旧测试里与此相反的断言就属于这一类),记为预期的行为变化,不判 fail,并在结论里写明是哪条测试、为什么属于预期变化;否则判为回归。\n4. 判 pass 必须同时满足:判别测试 base 失败、cand 通过;没有未解释的新增失败。有回归就写 fail,并在结论里列出回归的测试名和断言内容。\n红线:裁决须基于真跑出来的 base失败/cand通过,且 base 的失败是 issue 那个症状——随便报个错不算。跑不出有判别力的对比就写 fail。\n\n【逐条核对规格情形(判 pass 前必做)】\n上游节点 spec 在修复开始之前、没有看到补丁的情况下,从 issue 推出了一组应当成立的情形(见本提示末尾\"上游节点的结论\"里 spec 的 JSON)。\n1. 对每条情形写一条测试,在 base 容器和 cand 容器里各跑一次。\n2. cand 上成立记 pass,不成立记 fail。只有确认这条情形其实推不出(与 issue 矛盾,或要求了 issue 没要求的行为)时才可以记 skip,并写明理由。不许不跑就记 pass,也不许静默跳过。\n3. 任一条 fail,verdict 就是 fail,并在 reason 里写明哪条情形没过、cand 上实际得到什么。\n4. 如果没有 spec 的结论,跳过本步,照常判。\n\n【输出(必须)】最后一条消息只输出一个 JSON 对象,不要别的文字:\n{\"verdict\": \"pass 或 fail\", \"reason\": \"一两句话说明依据\", \"regressions\": [{\"test\": \"测试名\", \"assertion\": \"断言内容\"}], \"expected_changes\": [{\"test\": \"测试名\", \"why\": \"为什么属于 issue 要求的行为变化\"}], \"cases\": [{\"id\": \"c1\", \"status\": \"pass | fail | skip\", \"note\": \"cand 上的实际结果,或跳过的理由\"}]}\n没有的项给空数组。上文所说\"写 pass / 写 fail\"都指这里的 verdict。不需要写 .evo_verify_verdict 文件。\n\n# 问题描述\nP-问题\n\n# 本次运行中上游节点的结论\n\n## 节点 \"spec\" 最近一次的结论\n{\"rule\":\"r\",\"cases\":[]}"
+   }
+  ]
+ },
+ {
+  "name": "g9-rework-with-feedback",
+  "status": "done",
+  "terminal": "gate",
+  "visits": [
+   "spec",
+   "modify",
+   "landed",
+   "landedCheck:ok",
+   "verify",
+   "vcheck:fail",
+   "modify",
+   "landed",
+   "landedCheck:ok",
+   "verify",
+   "vcheck:pass",
+   "gate:pass"
+  ],
+  "prompts": [
+   {
+    "node": "spec",
+    "prompt": "# 角色:规格整理者(只读,在任何修改发生之前)\n你在修复开始之前工作:仓库是未修改的原版。你只能读代码(Read / Glob / Grep),不能改文件,也不能执行命令。你的产出交给之后独立的验证者,用来检查候选修复是否完整;写补丁的人看不到它。\n\n任务:\n1. 读 issue 描述和相关代码,用一两句话写出 issue 要求成立的规则(修复之后什么必须为真)。只写要求,不写修法。\n2. 按下面四类,列出这条规则还应当成立的具体情形,合计 3–8 条。每条写一句可测的断言:给定什么输入 / 调用 / 状态,应当得到什么。\n   - 相邻类型或取值:规则覆盖的其它类型、子类、取值范围和边界值(例如空、零、None、负数、无穷)。\n   - 其它入口或调用顺序:同一功能的其它公开入口、调用方式,以及调用顺序或状态顺序(例如重复调用、先反向再正向)。\n   - 同族变体:同一族的其它函数、参数或模式(例如原地与非原地、填充与非填充、不同后端或输入容器)。\n   - 逻辑推论:规则的逆否命题,以及由规则直接推出的其它属性。\n3. 每条情形都必须能从 issue 文本和现有代码直接推出,并写明依据;推不出的不要写,与 issue 无关的一般性健壮性要求也不要写。用代码里的真实名称(函数、参数、属性),让验证者能直接写出测试。\n\n【输出(必须)】最后一条消息只输出一个 JSON 对象,不要别的文字:\n{\"rule\": \"issue 要求成立的规则\", \"cases\": [{\"id\": \"c1\", \"kind\": \"相邻类型 | 其它入口 | 同族变体 | 逻辑推论\", \"check\": \"一句可测的断言\", \"why\": \"依据:issue 的哪句话或哪段代码\"}]}\n\n# 问题描述\nP-问题"
+   },
+   {
+    "node": "modify",
+    "prompt": "# 角色 / 提示词\n底座直接按题面写补丁(单 agent,无子图)\n\n# 任务\n按下面的问题描述修改代码库源文件使其满足要求;只改源码,不改测试,不联网。\n\n# 问题描述\nP-问题"
+   },
+   {
+    "node": "verify",
+    "prompt": "# 角色:判别式自测验证者(独立于产出 agent)\n上一步已把候选补丁写进当前工作区(repo@base + 你的改动)。你唯一职责:在容器里用 base/cand 对比,验证补丁是否真修好了 issue 描述的问题,最后用一条消息给出 JSON 裁决(格式见文末【输出】)。严禁改业务源码,严禁改仓库自带测试。\n\n你有且仅有 evo-docker(裸 docker 碰不到;build 与 run 都断网)。\n【关键:别从零装依赖】工作区根目录有文件 .evo_base_image,内含一行镜像名——本仓库 @base 版本、依赖已装好的预建镜像。断网装不出依赖,所以必须复用它:\n- base 容器 = 直接 `evo-docker run <该镜像名> ...`(未打补丁基线)。\n- cand 容器 = 用同一镜像起,把你的候选补丁 apply 进去再跑(git diff 导出补丁 → evo-docker cp 或挂载进容器 → 容器内 git apply)。\n容器内仓库路径常见是 /testbed 或 /app,进去 ls 确认。\n\n判别协议(两边都真跑,不许猜):\n1. 读 issue 描述,锁定它报的那个【具体症状】(具体报错/错误行为),不是泛泛\"有 bug\"。\n2. 写一个最小测试复现该症状,放工作区临时文件(别放仓库 tests/)。\n3. base 容器跑它:必须【复现出 issue 那个具体症状而失败】,并把失败输出贴进你的推理。若 base 没复现出该症状(而是别的错/或通过)→ 你的测试没对准,改测试重来,别往下写 pass。\n4. cand 容器跑同一测试:必须【通过】。\n5. 判别测试满足\"base 复现症状失败 ∧ cand 通过\",且按下文【既有测试怎么算】没有未解释的新增失败 → 写 pass;其余(没对准 / 任一侧没跑起来 / cand 没过 / 有回归)一律 fail。\n\n\n【cand 侧稳健(重依赖仓尤其重要)】:\n- 把候选补丁用 git diff 导出到 /tmp/cand.diff;在 cand 容器里 cd 到仓库根后 git apply --3way /tmp/cand.diff(不行就 git apply --reject 看 .rej,或用 evo-docker cp 把改过的文件直接覆盖进去)。apply 后用 git status / 看目标文件确认真打上了,再跑测试。\n- 若 cand 跑不起来是【环境 / apply 报错】(不是测试断言失败):先换 apply 方式、确认镜像里依赖都在(你用的就是依赖齐的预建 base,别再装),把它真正跑通;只有确实无法在容器里建立可信 base/cand 对比时才写 fail。别因为一时没跑通就把正确补丁判死。\n\n【既有测试怎么算(判 pass 前必做)】\n1. 选和改动文件相关的既有测试(改动模块对应的测试文件),在 base 容器和 cand 容器里各跑一次,两边用同一条命令。\n2. 只有\"base 过、cand 挂\"的才算新增失败;两边都挂的算预存失败,不计。没有在 base 上跑过确认的失败,不能当成预存失败。\n3. 逐条读新增失败的断言:如果它断言的是 issue 要求改掉的旧行为,或者是 issue 所要求规则的直接逻辑推论(例如 issue 要求 A 蕴含 B,那么不满足 B 的对象也不应再满足 A,旧测试里与此相反的断言就属于这一类),记为预期的行为变化,不判 fail,并在结论里写明是哪条测试、为什么属于预期变化;否则判为回归。\n4. 判 pass 必须同时满足:判别测试 base 失败、cand 通过;没有未解释的新增失败。有回归就写 fail,并在结论里列出回归的测试名和断言内容。\n红线:裁决须基于真跑出来的 base失败/cand通过,且 base 的失败是 issue 那个症状——随便报个错不算。跑不出有判别力的对比就写 fail。\n\n【逐条核对规格情形(判 pass 前必做)】\n上游节点 spec 在修复开始之前、没有看到补丁的情况下,从 issue 推出了一组应当成立的情形(见本提示末尾\"上游节点的结论\"里 spec 的 JSON)。\n1. 对每条情形写一条测试,在 base 容器和 cand 容器里各跑一次。\n2. cand 上成立记 pass,不成立记 fail。只有确认这条情形其实推不出(与 issue 矛盾,或要求了 issue 没要求的行为)时才可以记 skip,并写明理由。不许不跑就记 pass,也不许静默跳过。\n3. 任一条 fail,verdict 就是 fail,并在 reason 里写明哪条情形没过、cand 上实际得到什么。\n4. 如果没有 spec 的结论,跳过本步,照常判。\n\n【输出(必须)】最后一条消息只输出一个 JSON 对象,不要别的文字:\n{\"verdict\": \"pass 或 fail\", \"reason\": \"一两句话说明依据\", \"regressions\": [{\"test\": \"测试名\", \"assertion\": \"断言内容\"}], \"expected_changes\": [{\"test\": \"测试名\", \"why\": \"为什么属于 issue 要求的行为变化\"}], \"cases\": [{\"id\": \"c1\", \"status\": \"pass | fail | skip\", \"note\": \"cand 上的实际结果,或跳过的理由\"}]}\n没有的项给空数组。上文所说\"写 pass / 写 fail\"都指这里的 verdict。不需要写 .evo_verify_verdict 文件。\n\n# 问题描述\nP-问题\n\n# 本次运行中上游节点的结论\n\n## 节点 \"spec\" 最近一次的结论\n{\"rule\":\"r\"}"
+   },
+   {
+    "node": "modify",
+    "prompt": "# 角色 / 提示词\n底座直接按题面写补丁(单 agent,无子图)\n\n# 任务\n按下面的问题描述修改代码库源文件使其满足要求;只改源码,不改测试,不联网。\n\n# 问题描述\nP-问题\n\n# 本次运行中上游节点的结论\n\n## 节点 \"verify\" 最近一次的结论\n{\"verdict\":\"fail\",\"reason\":\"漏了分支\"}\n\n## 节点 \"landed\" 最近一次的结论\n工作区相对 base 改动了 1 个已跟踪文件"
+   },
+   {
+    "node": "verify",
+    "prompt": "# 角色:判别式自测验证者(独立于产出 agent)\n上一步已把候选补丁写进当前工作区(repo@base + 你的改动)。你唯一职责:在容器里用 base/cand 对比,验证补丁是否真修好了 issue 描述的问题,最后用一条消息给出 JSON 裁决(格式见文末【输出】)。严禁改业务源码,严禁改仓库自带测试。\n\n你有且仅有 evo-docker(裸 docker 碰不到;build 与 run 都断网)。\n【关键:别从零装依赖】工作区根目录有文件 .evo_base_image,内含一行镜像名——本仓库 @base 版本、依赖已装好的预建镜像。断网装不出依赖,所以必须复用它:\n- base 容器 = 直接 `evo-docker run <该镜像名> ...`(未打补丁基线)。\n- cand 容器 = 用同一镜像起,把你的候选补丁 apply 进去再跑(git diff 导出补丁 → evo-docker cp 或挂载进容器 → 容器内 git apply)。\n容器内仓库路径常见是 /testbed 或 /app,进去 ls 确认。\n\n判别协议(两边都真跑,不许猜):\n1. 读 issue 描述,锁定它报的那个【具体症状】(具体报错/错误行为),不是泛泛\"有 bug\"。\n2. 写一个最小测试复现该症状,放工作区临时文件(别放仓库 tests/)。\n3. base 容器跑它:必须【复现出 issue 那个具体症状而失败】,并把失败输出贴进你的推理。若 base 没复现出该症状(而是别的错/或通过)→ 你的测试没对准,改测试重来,别往下写 pass。\n4. cand 容器跑同一测试:必须【通过】。\n5. 判别测试满足\"base 复现症状失败 ∧ cand 通过\",且按下文【既有测试怎么算】没有未解释的新增失败 → 写 pass;其余(没对准 / 任一侧没跑起来 / cand 没过 / 有回归)一律 fail。\n\n\n【cand 侧稳健(重依赖仓尤其重要)】:\n- 把候选补丁用 git diff 导出到 /tmp/cand.diff;在 cand 容器里 cd 到仓库根后 git apply --3way /tmp/cand.diff(不行就 git apply --reject 看 .rej,或用 evo-docker cp 把改过的文件直接覆盖进去)。apply 后用 git status / 看目标文件确认真打上了,再跑测试。\n- 若 cand 跑不起来是【环境 / apply 报错】(不是测试断言失败):先换 apply 方式、确认镜像里依赖都在(你用的就是依赖齐的预建 base,别再装),把它真正跑通;只有确实无法在容器里建立可信 base/cand 对比时才写 fail。别因为一时没跑通就把正确补丁判死。\n\n【既有测试怎么算(判 pass 前必做)】\n1. 选和改动文件相关的既有测试(改动模块对应的测试文件),在 base 容器和 cand 容器里各跑一次,两边用同一条命令。\n2. 只有\"base 过、cand 挂\"的才算新增失败;两边都挂的算预存失败,不计。没有在 base 上跑过确认的失败,不能当成预存失败。\n3. 逐条读新增失败的断言:如果它断言的是 issue 要求改掉的旧行为,或者是 issue 所要求规则的直接逻辑推论(例如 issue 要求 A 蕴含 B,那么不满足 B 的对象也不应再满足 A,旧测试里与此相反的断言就属于这一类),记为预期的行为变化,不判 fail,并在结论里写明是哪条测试、为什么属于预期变化;否则判为回归。\n4. 判 pass 必须同时满足:判别测试 base 失败、cand 通过;没有未解释的新增失败。有回归就写 fail,并在结论里列出回归的测试名和断言内容。\n红线:裁决须基于真跑出来的 base失败/cand通过,且 base 的失败是 issue 那个症状——随便报个错不算。跑不出有判别力的对比就写 fail。\n\n【逐条核对规格情形(判 pass 前必做)】\n上游节点 spec 在修复开始之前、没有看到补丁的情况下,从 issue 推出了一组应当成立的情形(见本提示末尾\"上游节点的结论\"里 spec 的 JSON)。\n1. 对每条情形写一条测试,在 base 容器和 cand 容器里各跑一次。\n2. cand 上成立记 pass,不成立记 fail。只有确认这条情形其实推不出(与 issue 矛盾,或要求了 issue 没要求的行为)时才可以记 skip,并写明理由。不许不跑就记 pass,也不许静默跳过。\n3. 任一条 fail,verdict 就是 fail,并在 reason 里写明哪条情形没过、cand 上实际得到什么。\n4. 如果没有 spec 的结论,跳过本步,照常判。\n\n【输出(必须)】最后一条消息只输出一个 JSON 对象,不要别的文字:\n{\"verdict\": \"pass 或 fail\", \"reason\": \"一两句话说明依据\", \"regressions\": [{\"test\": \"测试名\", \"assertion\": \"断言内容\"}], \"expected_changes\": [{\"test\": \"测试名\", \"why\": \"为什么属于 issue 要求的行为变化\"}], \"cases\": [{\"id\": \"c1\", \"status\": \"pass | fail | skip\", \"note\": \"cand 上的实际结果,或跳过的理由\"}]}\n没有的项给空数组。上文所说\"写 pass / 写 fail\"都指这里的 verdict。不需要写 .evo_verify_verdict 文件。\n\n# 问题描述\nP-问题\n\n# 本次运行中上游节点的结论\n\n## 节点 \"spec\" 最近一次的结论\n{\"rule\":\"r\"}"
+   }
+  ]
+ },
+ {
+  "name": "g9-landed-empty-then-ok",
+  "status": "done",
+  "terminal": "gate",
+  "visits": [
+   "spec",
+   "modify",
+   "landed",
+   "landedCheck:empty",
+   "modify",
+   "landed",
+   "landedCheck:ok",
+   "verify",
+   "vcheck:pass",
+   "gate:pass"
+  ],
+  "prompts": [
+   {
+    "node": "spec",
+    "prompt": "# 角色:规格整理者(只读,在任何修改发生之前)\n你在修复开始之前工作:仓库是未修改的原版。你只能读代码(Read / Glob / Grep),不能改文件,也不能执行命令。你的产出交给之后独立的验证者,用来检查候选修复是否完整;写补丁的人看不到它。\n\n任务:\n1. 读 issue 描述和相关代码,用一两句话写出 issue 要求成立的规则(修复之后什么必须为真)。只写要求,不写修法。\n2. 按下面四类,列出这条规则还应当成立的具体情形,合计 3–8 条。每条写一句可测的断言:给定什么输入 / 调用 / 状态,应当得到什么。\n   - 相邻类型或取值:规则覆盖的其它类型、子类、取值范围和边界值(例如空、零、None、负数、无穷)。\n   - 其它入口或调用顺序:同一功能的其它公开入口、调用方式,以及调用顺序或状态顺序(例如重复调用、先反向再正向)。\n   - 同族变体:同一族的其它函数、参数或模式(例如原地与非原地、填充与非填充、不同后端或输入容器)。\n   - 逻辑推论:规则的逆否命题,以及由规则直接推出的其它属性。\n3. 每条情形都必须能从 issue 文本和现有代码直接推出,并写明依据;推不出的不要写,与 issue 无关的一般性健壮性要求也不要写。用代码里的真实名称(函数、参数、属性),让验证者能直接写出测试。\n\n【输出(必须)】最后一条消息只输出一个 JSON 对象,不要别的文字:\n{\"rule\": \"issue 要求成立的规则\", \"cases\": [{\"id\": \"c1\", \"kind\": \"相邻类型 | 其它入口 | 同族变体 | 逻辑推论\", \"check\": \"一句可测的断言\", \"why\": \"依据:issue 的哪句话或哪段代码\"}]}\n\n# 问题描述\nP-问题"
+   },
+   {
+    "node": "modify",
+    "prompt": "# 角色 / 提示词\n底座直接按题面写补丁(单 agent,无子图)\n\n# 任务\n按下面的问题描述修改代码库源文件使其满足要求;只改源码,不改测试,不联网。\n\n# 问题描述\nP-问题"
+   },
+   {
+    "node": "modify",
+    "prompt": "# 角色 / 提示词\n底座直接按题面写补丁(单 agent,无子图)\n\n# 任务\n按下面的问题描述修改代码库源文件使其满足要求;只改源码,不改测试,不联网。\n\n# 问题描述\nP-问题\n\n# 本次运行中上游节点的结论\n\n## 节点 \"landed\" 最近一次的结论\n工作区相对 base 改动了 0 个已跟踪文件"
+   },
+   {
+    "node": "verify",
+    "prompt": "# 角色:判别式自测验证者(独立于产出 agent)\n上一步已把候选补丁写进当前工作区(repo@base + 你的改动)。你唯一职责:在容器里用 base/cand 对比,验证补丁是否真修好了 issue 描述的问题,最后用一条消息给出 JSON 裁决(格式见文末【输出】)。严禁改业务源码,严禁改仓库自带测试。\n\n你有且仅有 evo-docker(裸 docker 碰不到;build 与 run 都断网)。\n【关键:别从零装依赖】工作区根目录有文件 .evo_base_image,内含一行镜像名——本仓库 @base 版本、依赖已装好的预建镜像。断网装不出依赖,所以必须复用它:\n- base 容器 = 直接 `evo-docker run <该镜像名> ...`(未打补丁基线)。\n- cand 容器 = 用同一镜像起,把你的候选补丁 apply 进去再跑(git diff 导出补丁 → evo-docker cp 或挂载进容器 → 容器内 git apply)。\n容器内仓库路径常见是 /testbed 或 /app,进去 ls 确认。\n\n判别协议(两边都真跑,不许猜):\n1. 读 issue 描述,锁定它报的那个【具体症状】(具体报错/错误行为),不是泛泛\"有 bug\"。\n2. 写一个最小测试复现该症状,放工作区临时文件(别放仓库 tests/)。\n3. base 容器跑它:必须【复现出 issue 那个具体症状而失败】,并把失败输出贴进你的推理。若 base 没复现出该症状(而是别的错/或通过)→ 你的测试没对准,改测试重来,别往下写 pass。\n4. cand 容器跑同一测试:必须【通过】。\n5. 判别测试满足\"base 复现症状失败 ∧ cand 通过\",且按下文【既有测试怎么算】没有未解释的新增失败 → 写 pass;其余(没对准 / 任一侧没跑起来 / cand 没过 / 有回归)一律 fail。\n\n\n【cand 侧稳健(重依赖仓尤其重要)】:\n- 把候选补丁用 git diff 导出到 /tmp/cand.diff;在 cand 容器里 cd 到仓库根后 git apply --3way /tmp/cand.diff(不行就 git apply --reject 看 .rej,或用 evo-docker cp 把改过的文件直接覆盖进去)。apply 后用 git status / 看目标文件确认真打上了,再跑测试。\n- 若 cand 跑不起来是【环境 / apply 报错】(不是测试断言失败):先换 apply 方式、确认镜像里依赖都在(你用的就是依赖齐的预建 base,别再装),把它真正跑通;只有确实无法在容器里建立可信 base/cand 对比时才写 fail。别因为一时没跑通就把正确补丁判死。\n\n【既有测试怎么算(判 pass 前必做)】\n1. 选和改动文件相关的既有测试(改动模块对应的测试文件),在 base 容器和 cand 容器里各跑一次,两边用同一条命令。\n2. 只有\"base 过、cand 挂\"的才算新增失败;两边都挂的算预存失败,不计。没有在 base 上跑过确认的失败,不能当成预存失败。\n3. 逐条读新增失败的断言:如果它断言的是 issue 要求改掉的旧行为,或者是 issue 所要求规则的直接逻辑推论(例如 issue 要求 A 蕴含 B,那么不满足 B 的对象也不应再满足 A,旧测试里与此相反的断言就属于这一类),记为预期的行为变化,不判 fail,并在结论里写明是哪条测试、为什么属于预期变化;否则判为回归。\n4. 判 pass 必须同时满足:判别测试 base 失败、cand 通过;没有未解释的新增失败。有回归就写 fail,并在结论里列出回归的测试名和断言内容。\n红线:裁决须基于真跑出来的 base失败/cand通过,且 base 的失败是 issue 那个症状——随便报个错不算。跑不出有判别力的对比就写 fail。\n\n【逐条核对规格情形(判 pass 前必做)】\n上游节点 spec 在修复开始之前、没有看到补丁的情况下,从 issue 推出了一组应当成立的情形(见本提示末尾\"上游节点的结论\"里 spec 的 JSON)。\n1. 对每条情形写一条测试,在 base 容器和 cand 容器里各跑一次。\n2. cand 上成立记 pass,不成立记 fail。只有确认这条情形其实推不出(与 issue 矛盾,或要求了 issue 没要求的行为)时才可以记 skip,并写明理由。不许不跑就记 pass,也不许静默跳过。\n3. 任一条 fail,verdict 就是 fail,并在 reason 里写明哪条情形没过、cand 上实际得到什么。\n4. 如果没有 spec 的结论,跳过本步,照常判。\n\n【输出(必须)】最后一条消息只输出一个 JSON 对象,不要别的文字:\n{\"verdict\": \"pass 或 fail\", \"reason\": \"一两句话说明依据\", \"regressions\": [{\"test\": \"测试名\", \"assertion\": \"断言内容\"}], \"expected_changes\": [{\"test\": \"测试名\", \"why\": \"为什么属于 issue 要求的行为变化\"}], \"cases\": [{\"id\": \"c1\", \"status\": \"pass | fail | skip\", \"note\": \"cand 上的实际结果,或跳过的理由\"}]}\n没有的项给空数组。上文所说\"写 pass / 写 fail\"都指这里的 verdict。不需要写 .evo_verify_verdict 文件。\n\n# 问题描述\nP-问题\n\n# 本次运行中上游节点的结论\n\n## 节点 \"spec\" 最近一次的结论\n{\"rule\":\"r\"}"
+   }
+  ]
+ },
+ {
+  "name": "g9-landed-always-empty",
+  "status": "exhausted",
+  "terminal": "loop landed 上限 2 耗尽 @landedCheck",
+  "visits": [
+   "spec",
+   "modify",
+   "landed",
+   "landedCheck:empty",
+   "modify",
+   "landed",
+   "landedCheck:empty",
+   "modify",
+   "landed",
+   "landedCheck:empty"
+  ],
+  "prompts": [
+   {
+    "node": "spec",
+    "prompt": "# 角色:规格整理者(只读,在任何修改发生之前)\n你在修复开始之前工作:仓库是未修改的原版。你只能读代码(Read / Glob / Grep),不能改文件,也不能执行命令。你的产出交给之后独立的验证者,用来检查候选修复是否完整;写补丁的人看不到它。\n\n任务:\n1. 读 issue 描述和相关代码,用一两句话写出 issue 要求成立的规则(修复之后什么必须为真)。只写要求,不写修法。\n2. 按下面四类,列出这条规则还应当成立的具体情形,合计 3–8 条。每条写一句可测的断言:给定什么输入 / 调用 / 状态,应当得到什么。\n   - 相邻类型或取值:规则覆盖的其它类型、子类、取值范围和边界值(例如空、零、None、负数、无穷)。\n   - 其它入口或调用顺序:同一功能的其它公开入口、调用方式,以及调用顺序或状态顺序(例如重复调用、先反向再正向)。\n   - 同族变体:同一族的其它函数、参数或模式(例如原地与非原地、填充与非填充、不同后端或输入容器)。\n   - 逻辑推论:规则的逆否命题,以及由规则直接推出的其它属性。\n3. 每条情形都必须能从 issue 文本和现有代码直接推出,并写明依据;推不出的不要写,与 issue 无关的一般性健壮性要求也不要写。用代码里的真实名称(函数、参数、属性),让验证者能直接写出测试。\n\n【输出(必须)】最后一条消息只输出一个 JSON 对象,不要别的文字:\n{\"rule\": \"issue 要求成立的规则\", \"cases\": [{\"id\": \"c1\", \"kind\": \"相邻类型 | 其它入口 | 同族变体 | 逻辑推论\", \"check\": \"一句可测的断言\", \"why\": \"依据:issue 的哪句话或哪段代码\"}]}\n\n# 问题描述\nP-问题"
+   },
+   {
+    "node": "modify",
+    "prompt": "# 角色 / 提示词\n底座直接按题面写补丁(单 agent,无子图)\n\n# 任务\n按下面的问题描述修改代码库源文件使其满足要求;只改源码,不改测试,不联网。\n\n# 问题描述\nP-问题"
+   },
+   {
+    "node": "modify",
+    "prompt": "# 角色 / 提示词\n底座直接按题面写补丁(单 agent,无子图)\n\n# 任务\n按下面的问题描述修改代码库源文件使其满足要求;只改源码,不改测试,不联网。\n\n# 问题描述\nP-问题\n\n# 本次运行中上游节点的结论\n\n## 节点 \"landed\" 最近一次的结论\n工作区相对 base 改动了 0 个已跟踪文件"
+   },
+   {
+    "node": "modify",
+    "prompt": "# 角色 / 提示词\n底座直接按题面写补丁(单 agent,无子图)\n\n# 任务\n按下面的问题描述修改代码库源文件使其满足要求;只改源码,不改测试,不联网。\n\n# 问题描述\nP-问题\n\n# 本次运行中上游节点的结论\n\n## 节点 \"landed\" 最近一次的结论\n工作区相对 base 改动了 0 个已跟踪文件"
+   }
+  ]
+ },
+ {
+  "name": "g9-verify-format-fix",
+  "status": "done",
+  "terminal": "gate",
+  "visits": [
+   "spec",
+   "modify",
+   "landed",
+   "landedCheck:ok",
+   "verify",
+   "vcheck:pass",
+   "gate:pass"
+  ],
+  "prompts": [
+   {
+    "node": "spec",
+    "prompt": "# 角色:规格整理者(只读,在任何修改发生之前)\n你在修复开始之前工作:仓库是未修改的原版。你只能读代码(Read / Glob / Grep),不能改文件,也不能执行命令。你的产出交给之后独立的验证者,用来检查候选修复是否完整;写补丁的人看不到它。\n\n任务:\n1. 读 issue 描述和相关代码,用一两句话写出 issue 要求成立的规则(修复之后什么必须为真)。只写要求,不写修法。\n2. 按下面四类,列出这条规则还应当成立的具体情形,合计 3–8 条。每条写一句可测的断言:给定什么输入 / 调用 / 状态,应当得到什么。\n   - 相邻类型或取值:规则覆盖的其它类型、子类、取值范围和边界值(例如空、零、None、负数、无穷)。\n   - 其它入口或调用顺序:同一功能的其它公开入口、调用方式,以及调用顺序或状态顺序(例如重复调用、先反向再正向)。\n   - 同族变体:同一族的其它函数、参数或模式(例如原地与非原地、填充与非填充、不同后端或输入容器)。\n   - 逻辑推论:规则的逆否命题,以及由规则直接推出的其它属性。\n3. 每条情形都必须能从 issue 文本和现有代码直接推出,并写明依据;推不出的不要写,与 issue 无关的一般性健壮性要求也不要写。用代码里的真实名称(函数、参数、属性),让验证者能直接写出测试。\n\n【输出(必须)】最后一条消息只输出一个 JSON 对象,不要别的文字:\n{\"rule\": \"issue 要求成立的规则\", \"cases\": [{\"id\": \"c1\", \"kind\": \"相邻类型 | 其它入口 | 同族变体 | 逻辑推论\", \"check\": \"一句可测的断言\", \"why\": \"依据:issue 的哪句话或哪段代码\"}]}\n\n# 问题描述\nP-问题"
+   },
+   {
+    "node": "modify",
+    "prompt": "# 角色 / 提示词\n底座直接按题面写补丁(单 agent,无子图)\n\n# 任务\n按下面的问题描述修改代码库源文件使其满足要求;只改源码,不改测试,不联网。\n\n# 问题描述\nP-问题"
+   },
+   {
+    "node": "verify",
+    "prompt": "# 角色:判别式自测验证者(独立于产出 agent)\n上一步已把候选补丁写进当前工作区(repo@base + 你的改动)。你唯一职责:在容器里用 base/cand 对比,验证补丁是否真修好了 issue 描述的问题,最后用一条消息给出 JSON 裁决(格式见文末【输出】)。严禁改业务源码,严禁改仓库自带测试。\n\n你有且仅有 evo-docker(裸 docker 碰不到;build 与 run 都断网)。\n【关键:别从零装依赖】工作区根目录有文件 .evo_base_image,内含一行镜像名——本仓库 @base 版本、依赖已装好的预建镜像。断网装不出依赖,所以必须复用它:\n- base 容器 = 直接 `evo-docker run <该镜像名> ...`(未打补丁基线)。\n- cand 容器 = 用同一镜像起,把你的候选补丁 apply 进去再跑(git diff 导出补丁 → evo-docker cp 或挂载进容器 → 容器内 git apply)。\n容器内仓库路径常见是 /testbed 或 /app,进去 ls 确认。\n\n判别协议(两边都真跑,不许猜):\n1. 读 issue 描述,锁定它报的那个【具体症状】(具体报错/错误行为),不是泛泛\"有 bug\"。\n2. 写一个最小测试复现该症状,放工作区临时文件(别放仓库 tests/)。\n3. base 容器跑它:必须【复现出 issue 那个具体症状而失败】,并把失败输出贴进你的推理。若 base 没复现出该症状(而是别的错/或通过)→ 你的测试没对准,改测试重来,别往下写 pass。\n4. cand 容器跑同一测试:必须【通过】。\n5. 判别测试满足\"base 复现症状失败 ∧ cand 通过\",且按下文【既有测试怎么算】没有未解释的新增失败 → 写 pass;其余(没对准 / 任一侧没跑起来 / cand 没过 / 有回归)一律 fail。\n\n\n【cand 侧稳健(重依赖仓尤其重要)】:\n- 把候选补丁用 git diff 导出到 /tmp/cand.diff;在 cand 容器里 cd 到仓库根后 git apply --3way /tmp/cand.diff(不行就 git apply --reject 看 .rej,或用 evo-docker cp 把改过的文件直接覆盖进去)。apply 后用 git status / 看目标文件确认真打上了,再跑测试。\n- 若 cand 跑不起来是【环境 / apply 报错】(不是测试断言失败):先换 apply 方式、确认镜像里依赖都在(你用的就是依赖齐的预建 base,别再装),把它真正跑通;只有确实无法在容器里建立可信 base/cand 对比时才写 fail。别因为一时没跑通就把正确补丁判死。\n\n【既有测试怎么算(判 pass 前必做)】\n1. 选和改动文件相关的既有测试(改动模块对应的测试文件),在 base 容器和 cand 容器里各跑一次,两边用同一条命令。\n2. 只有\"base 过、cand 挂\"的才算新增失败;两边都挂的算预存失败,不计。没有在 base 上跑过确认的失败,不能当成预存失败。\n3. 逐条读新增失败的断言:如果它断言的是 issue 要求改掉的旧行为,或者是 issue 所要求规则的直接逻辑推论(例如 issue 要求 A 蕴含 B,那么不满足 B 的对象也不应再满足 A,旧测试里与此相反的断言就属于这一类),记为预期的行为变化,不判 fail,并在结论里写明是哪条测试、为什么属于预期变化;否则判为回归。\n4. 判 pass 必须同时满足:判别测试 base 失败、cand 通过;没有未解释的新增失败。有回归就写 fail,并在结论里列出回归的测试名和断言内容。\n红线:裁决须基于真跑出来的 base失败/cand通过,且 base 的失败是 issue 那个症状——随便报个错不算。跑不出有判别力的对比就写 fail。\n\n【逐条核对规格情形(判 pass 前必做)】\n上游节点 spec 在修复开始之前、没有看到补丁的情况下,从 issue 推出了一组应当成立的情形(见本提示末尾\"上游节点的结论\"里 spec 的 JSON)。\n1. 对每条情形写一条测试,在 base 容器和 cand 容器里各跑一次。\n2. cand 上成立记 pass,不成立记 fail。只有确认这条情形其实推不出(与 issue 矛盾,或要求了 issue 没要求的行为)时才可以记 skip,并写明理由。不许不跑就记 pass,也不许静默跳过。\n3. 任一条 fail,verdict 就是 fail,并在 reason 里写明哪条情形没过、cand 上实际得到什么。\n4. 如果没有 spec 的结论,跳过本步,照常判。\n\n【输出(必须)】最后一条消息只输出一个 JSON 对象,不要别的文字:\n{\"verdict\": \"pass 或 fail\", \"reason\": \"一两句话说明依据\", \"regressions\": [{\"test\": \"测试名\", \"assertion\": \"断言内容\"}], \"expected_changes\": [{\"test\": \"测试名\", \"why\": \"为什么属于 issue 要求的行为变化\"}], \"cases\": [{\"id\": \"c1\", \"status\": \"pass | fail | skip\", \"note\": \"cand 上的实际结果,或跳过的理由\"}]}\n没有的项给空数组。上文所说\"写 pass / 写 fail\"都指这里的 verdict。不需要写 .evo_verify_verdict 文件。\n\n# 问题描述\nP-问题\n\n# 本次运行中上游节点的结论\n\n## 节点 \"spec\" 最近一次的结论\n{\"rule\":\"r\"}"
+   },
+   {
+    "node": "verify",
+    "prompt": "The previous reply contains no parseable JSON verdict. Do not redo the work or call any more tools; output the JSON verdict in a single message."
+   }
+  ]
+ },
+ {
+  "name": "g9-spec-parse-error-and-rework-limit",
+  "status": "exhausted",
+  "terminal": "loop rework 上限 3 耗尽 @vcheck",
+  "visits": [
+   "spec",
+   "modify",
+   "landed",
+   "landedCheck:ok",
+   "verify",
+   "vcheck:fail",
+   "modify",
+   "landed",
+   "landedCheck:ok",
+   "verify",
+   "vcheck:fail",
+   "modify",
+   "landed",
+   "landedCheck:ok",
+   "verify",
+   "vcheck:fail",
+   "modify",
+   "landed",
+   "landedCheck:ok",
+   "verify",
+   "vcheck:fail"
+  ],
+  "prompts": [
+   {
+    "node": "spec",
+    "prompt": "# 角色:规格整理者(只读,在任何修改发生之前)\n你在修复开始之前工作:仓库是未修改的原版。你只能读代码(Read / Glob / Grep),不能改文件,也不能执行命令。你的产出交给之后独立的验证者,用来检查候选修复是否完整;写补丁的人看不到它。\n\n任务:\n1. 读 issue 描述和相关代码,用一两句话写出 issue 要求成立的规则(修复之后什么必须为真)。只写要求,不写修法。\n2. 按下面四类,列出这条规则还应当成立的具体情形,合计 3–8 条。每条写一句可测的断言:给定什么输入 / 调用 / 状态,应当得到什么。\n   - 相邻类型或取值:规则覆盖的其它类型、子类、取值范围和边界值(例如空、零、None、负数、无穷)。\n   - 其它入口或调用顺序:同一功能的其它公开入口、调用方式,以及调用顺序或状态顺序(例如重复调用、先反向再正向)。\n   - 同族变体:同一族的其它函数、参数或模式(例如原地与非原地、填充与非填充、不同后端或输入容器)。\n   - 逻辑推论:规则的逆否命题,以及由规则直接推出的其它属性。\n3. 每条情形都必须能从 issue 文本和现有代码直接推出,并写明依据;推不出的不要写,与 issue 无关的一般性健壮性要求也不要写。用代码里的真实名称(函数、参数、属性),让验证者能直接写出测试。\n\n【输出(必须)】最后一条消息只输出一个 JSON 对象,不要别的文字:\n{\"rule\": \"issue 要求成立的规则\", \"cases\": [{\"id\": \"c1\", \"kind\": \"相邻类型 | 其它入口 | 同族变体 | 逻辑推论\", \"check\": \"一句可测的断言\", \"why\": \"依据:issue 的哪句话或哪段代码\"}]}\n\n# 问题描述\nP-问题"
+   },
+   {
+    "node": "spec",
+    "prompt": "The previous reply contains no parseable JSON verdict. Do not redo the work or call any more tools; output the JSON verdict in a single message."
+   },
+   {
+    "node": "modify",
+    "prompt": "# 角色 / 提示词\n底座直接按题面写补丁(单 agent,无子图)\n\n# 任务\n按下面的问题描述修改代码库源文件使其满足要求;只改源码,不改测试,不联网。\n\n# 问题描述\nP-问题"
+   },
+   {
+    "node": "verify",
+    "prompt": "# 角色:判别式自测验证者(独立于产出 agent)\n上一步已把候选补丁写进当前工作区(repo@base + 你的改动)。你唯一职责:在容器里用 base/cand 对比,验证补丁是否真修好了 issue 描述的问题,最后用一条消息给出 JSON 裁决(格式见文末【输出】)。严禁改业务源码,严禁改仓库自带测试。\n\n你有且仅有 evo-docker(裸 docker 碰不到;build 与 run 都断网)。\n【关键:别从零装依赖】工作区根目录有文件 .evo_base_image,内含一行镜像名——本仓库 @base 版本、依赖已装好的预建镜像。断网装不出依赖,所以必须复用它:\n- base 容器 = 直接 `evo-docker run <该镜像名> ...`(未打补丁基线)。\n- cand 容器 = 用同一镜像起,把你的候选补丁 apply 进去再跑(git diff 导出补丁 → evo-docker cp 或挂载进容器 → 容器内 git apply)。\n容器内仓库路径常见是 /testbed 或 /app,进去 ls 确认。\n\n判别协议(两边都真跑,不许猜):\n1. 读 issue 描述,锁定它报的那个【具体症状】(具体报错/错误行为),不是泛泛\"有 bug\"。\n2. 写一个最小测试复现该症状,放工作区临时文件(别放仓库 tests/)。\n3. base 容器跑它:必须【复现出 issue 那个具体症状而失败】,并把失败输出贴进你的推理。若 base 没复现出该症状(而是别的错/或通过)→ 你的测试没对准,改测试重来,别往下写 pass。\n4. cand 容器跑同一测试:必须【通过】。\n5. 判别测试满足\"base 复现症状失败 ∧ cand 通过\",且按下文【既有测试怎么算】没有未解释的新增失败 → 写 pass;其余(没对准 / 任一侧没跑起来 / cand 没过 / 有回归)一律 fail。\n\n\n【cand 侧稳健(重依赖仓尤其重要)】:\n- 把候选补丁用 git diff 导出到 /tmp/cand.diff;在 cand 容器里 cd 到仓库根后 git apply --3way /tmp/cand.diff(不行就 git apply --reject 看 .rej,或用 evo-docker cp 把改过的文件直接覆盖进去)。apply 后用 git status / 看目标文件确认真打上了,再跑测试。\n- 若 cand 跑不起来是【环境 / apply 报错】(不是测试断言失败):先换 apply 方式、确认镜像里依赖都在(你用的就是依赖齐的预建 base,别再装),把它真正跑通;只有确实无法在容器里建立可信 base/cand 对比时才写 fail。别因为一时没跑通就把正确补丁判死。\n\n【既有测试怎么算(判 pass 前必做)】\n1. 选和改动文件相关的既有测试(改动模块对应的测试文件),在 base 容器和 cand 容器里各跑一次,两边用同一条命令。\n2. 只有\"base 过、cand 挂\"的才算新增失败;两边都挂的算预存失败,不计。没有在 base 上跑过确认的失败,不能当成预存失败。\n3. 逐条读新增失败的断言:如果它断言的是 issue 要求改掉的旧行为,或者是 issue 所要求规则的直接逻辑推论(例如 issue 要求 A 蕴含 B,那么不满足 B 的对象也不应再满足 A,旧测试里与此相反的断言就属于这一类),记为预期的行为变化,不判 fail,并在结论里写明是哪条测试、为什么属于预期变化;否则判为回归。\n4. 判 pass 必须同时满足:判别测试 base 失败、cand 通过;没有未解释的新增失败。有回归就写 fail,并在结论里列出回归的测试名和断言内容。\n红线:裁决须基于真跑出来的 base失败/cand通过,且 base 的失败是 issue 那个症状——随便报个错不算。跑不出有判别力的对比就写 fail。\n\n【逐条核对规格情形(判 pass 前必做)】\n上游节点 spec 在修复开始之前、没有看到补丁的情况下,从 issue 推出了一组应当成立的情形(见本提示末尾\"上游节点的结论\"里 spec 的 JSON)。\n1. 对每条情形写一条测试,在 base 容器和 cand 容器里各跑一次。\n2. cand 上成立记 pass,不成立记 fail。只有确认这条情形其实推不出(与 issue 矛盾,或要求了 issue 没要求的行为)时才可以记 skip,并写明理由。不许不跑就记 pass,也不许静默跳过。\n3. 任一条 fail,verdict 就是 fail,并在 reason 里写明哪条情形没过、cand 上实际得到什么。\n4. 如果没有 spec 的结论,跳过本步,照常判。\n\n【输出(必须)】最后一条消息只输出一个 JSON 对象,不要别的文字:\n{\"verdict\": \"pass 或 fail\", \"reason\": \"一两句话说明依据\", \"regressions\": [{\"test\": \"测试名\", \"assertion\": \"断言内容\"}], \"expected_changes\": [{\"test\": \"测试名\", \"why\": \"为什么属于 issue 要求的行为变化\"}], \"cases\": [{\"id\": \"c1\", \"status\": \"pass | fail | skip\", \"note\": \"cand 上的实际结果,或跳过的理由\"}]}\n没有的项给空数组。上文所说\"写 pass / 写 fail\"都指这里的 verdict。不需要写 .evo_verify_verdict 文件。\n\n# 问题描述\nP-问题\n\n# 本次运行中上游节点的结论\n\n## 节点 \"spec\" 最近一次的结论\n还是没有"
+   },
+   {
+    "node": "modify",
+    "prompt": "# 角色 / 提示词\n底座直接按题面写补丁(单 agent,无子图)\n\n# 任务\n按下面的问题描述修改代码库源文件使其满足要求;只改源码,不改测试,不联网。\n\n# 问题描述\nP-问题\n\n# 本次运行中上游节点的结论\n\n## 节点 \"verify\" 最近一次的结论\n{\"verdict\":\"fail\",\"reason\":\"x\"}\n\n## 节点 \"landed\" 最近一次的结论\n工作区相对 base 改动了 1 个已跟踪文件"
+   },
+   {
+    "node": "verify",
+    "prompt": "# 角色:判别式自测验证者(独立于产出 agent)\n上一步已把候选补丁写进当前工作区(repo@base + 你的改动)。你唯一职责:在容器里用 base/cand 对比,验证补丁是否真修好了 issue 描述的问题,最后用一条消息给出 JSON 裁决(格式见文末【输出】)。严禁改业务源码,严禁改仓库自带测试。\n\n你有且仅有 evo-docker(裸 docker 碰不到;build 与 run 都断网)。\n【关键:别从零装依赖】工作区根目录有文件 .evo_base_image,内含一行镜像名——本仓库 @base 版本、依赖已装好的预建镜像。断网装不出依赖,所以必须复用它:\n- base 容器 = 直接 `evo-docker run <该镜像名> ...`(未打补丁基线)。\n- cand 容器 = 用同一镜像起,把你的候选补丁 apply 进去再跑(git diff 导出补丁 → evo-docker cp 或挂载进容器 → 容器内 git apply)。\n容器内仓库路径常见是 /testbed 或 /app,进去 ls 确认。\n\n判别协议(两边都真跑,不许猜):\n1. 读 issue 描述,锁定它报的那个【具体症状】(具体报错/错误行为),不是泛泛\"有 bug\"。\n2. 写一个最小测试复现该症状,放工作区临时文件(别放仓库 tests/)。\n3. base 容器跑它:必须【复现出 issue 那个具体症状而失败】,并把失败输出贴进你的推理。若 base 没复现出该症状(而是别的错/或通过)→ 你的测试没对准,改测试重来,别往下写 pass。\n4. cand 容器跑同一测试:必须【通过】。\n5. 判别测试满足\"base 复现症状失败 ∧ cand 通过\",且按下文【既有测试怎么算】没有未解释的新增失败 → 写 pass;其余(没对准 / 任一侧没跑起来 / cand 没过 / 有回归)一律 fail。\n\n\n【cand 侧稳健(重依赖仓尤其重要)】:\n- 把候选补丁用 git diff 导出到 /tmp/cand.diff;在 cand 容器里 cd 到仓库根后 git apply --3way /tmp/cand.diff(不行就 git apply --reject 看 .rej,或用 evo-docker cp 把改过的文件直接覆盖进去)。apply 后用 git status / 看目标文件确认真打上了,再跑测试。\n- 若 cand 跑不起来是【环境 / apply 报错】(不是测试断言失败):先换 apply 方式、确认镜像里依赖都在(你用的就是依赖齐的预建 base,别再装),把它真正跑通;只有确实无法在容器里建立可信 base/cand 对比时才写 fail。别因为一时没跑通就把正确补丁判死。\n\n【既有测试怎么算(判 pass 前必做)】\n1. 选和改动文件相关的既有测试(改动模块对应的测试文件),在 base 容器和 cand 容器里各跑一次,两边用同一条命令。\n2. 只有\"base 过、cand 挂\"的才算新增失败;两边都挂的算预存失败,不计。没有在 base 上跑过确认的失败,不能当成预存失败。\n3. 逐条读新增失败的断言:如果它断言的是 issue 要求改掉的旧行为,或者是 issue 所要求规则的直接逻辑推论(例如 issue 要求 A 蕴含 B,那么不满足 B 的对象也不应再满足 A,旧测试里与此相反的断言就属于这一类),记为预期的行为变化,不判 fail,并在结论里写明是哪条测试、为什么属于预期变化;否则判为回归。\n4. 判 pass 必须同时满足:判别测试 base 失败、cand 通过;没有未解释的新增失败。有回归就写 fail,并在结论里列出回归的测试名和断言内容。\n红线:裁决须基于真跑出来的 base失败/cand通过,且 base 的失败是 issue 那个症状——随便报个错不算。跑不出有判别力的对比就写 fail。\n\n【逐条核对规格情形(判 pass 前必做)】\n上游节点 spec 在修复开始之前、没有看到补丁的情况下,从 issue 推出了一组应当成立的情形(见本提示末尾\"上游节点的结论\"里 spec 的 JSON)。\n1. 对每条情形写一条测试,在 base 容器和 cand 容器里各跑一次。\n2. cand 上成立记 pass,不成立记 fail。只有确认这条情形其实推不出(与 issue 矛盾,或要求了 issue 没要求的行为)时才可以记 skip,并写明理由。不许不跑就记 pass,也不许静默跳过。\n3. 任一条 fail,verdict 就是 fail,并在 reason 里写明哪条情形没过、cand 上实际得到什么。\n4. 如果没有 spec 的结论,跳过本步,照常判。\n\n【输出(必须)】最后一条消息只输出一个 JSON 对象,不要别的文字:\n{\"verdict\": \"pass 或 fail\", \"reason\": \"一两句话说明依据\", \"regressions\": [{\"test\": \"测试名\", \"assertion\": \"断言内容\"}], \"expected_changes\": [{\"test\": \"测试名\", \"why\": \"为什么属于 issue 要求的行为变化\"}], \"cases\": [{\"id\": \"c1\", \"status\": \"pass | fail | skip\", \"note\": \"cand 上的实际结果,或跳过的理由\"}]}\n没有的项给空数组。上文所说\"写 pass / 写 fail\"都指这里的 verdict。不需要写 .evo_verify_verdict 文件。\n\n# 问题描述\nP-问题\n\n# 本次运行中上游节点的结论\n\n## 节点 \"spec\" 最近一次的结论\n还是没有"
+   },
+   {
+    "node": "modify",
+    "prompt": "# 角色 / 提示词\n底座直接按题面写补丁(单 agent,无子图)\n\n# 任务\n按下面的问题描述修改代码库源文件使其满足要求;只改源码,不改测试,不联网。\n\n# 问题描述\nP-问题\n\n# 本次运行中上游节点的结论\n\n## 节点 \"verify\" 最近一次的结论\n{\"verdict\":\"fail\",\"reason\":\"x\"}\n\n## 节点 \"landed\" 最近一次的结论\n工作区相对 base 改动了 1 个已跟踪文件"
+   },
+   {
+    "node": "verify",
+    "prompt": "# 角色:判别式自测验证者(独立于产出 agent)\n上一步已把候选补丁写进当前工作区(repo@base + 你的改动)。你唯一职责:在容器里用 base/cand 对比,验证补丁是否真修好了 issue 描述的问题,最后用一条消息给出 JSON 裁决(格式见文末【输出】)。严禁改业务源码,严禁改仓库自带测试。\n\n你有且仅有 evo-docker(裸 docker 碰不到;build 与 run 都断网)。\n【关键:别从零装依赖】工作区根目录有文件 .evo_base_image,内含一行镜像名——本仓库 @base 版本、依赖已装好的预建镜像。断网装不出依赖,所以必须复用它:\n- base 容器 = 直接 `evo-docker run <该镜像名> ...`(未打补丁基线)。\n- cand 容器 = 用同一镜像起,把你的候选补丁 apply 进去再跑(git diff 导出补丁 → evo-docker cp 或挂载进容器 → 容器内 git apply)。\n容器内仓库路径常见是 /testbed 或 /app,进去 ls 确认。\n\n判别协议(两边都真跑,不许猜):\n1. 读 issue 描述,锁定它报的那个【具体症状】(具体报错/错误行为),不是泛泛\"有 bug\"。\n2. 写一个最小测试复现该症状,放工作区临时文件(别放仓库 tests/)。\n3. base 容器跑它:必须【复现出 issue 那个具体症状而失败】,并把失败输出贴进你的推理。若 base 没复现出该症状(而是别的错/或通过)→ 你的测试没对准,改测试重来,别往下写 pass。\n4. cand 容器跑同一测试:必须【通过】。\n5. 判别测试满足\"base 复现症状失败 ∧ cand 通过\",且按下文【既有测试怎么算】没有未解释的新增失败 → 写 pass;其余(没对准 / 任一侧没跑起来 / cand 没过 / 有回归)一律 fail。\n\n\n【cand 侧稳健(重依赖仓尤其重要)】:\n- 把候选补丁用 git diff 导出到 /tmp/cand.diff;在 cand 容器里 cd 到仓库根后 git apply --3way /tmp/cand.diff(不行就 git apply --reject 看 .rej,或用 evo-docker cp 把改过的文件直接覆盖进去)。apply 后用 git status / 看目标文件确认真打上了,再跑测试。\n- 若 cand 跑不起来是【环境 / apply 报错】(不是测试断言失败):先换 apply 方式、确认镜像里依赖都在(你用的就是依赖齐的预建 base,别再装),把它真正跑通;只有确实无法在容器里建立可信 base/cand 对比时才写 fail。别因为一时没跑通就把正确补丁判死。\n\n【既有测试怎么算(判 pass 前必做)】\n1. 选和改动文件相关的既有测试(改动模块对应的测试文件),在 base 容器和 cand 容器里各跑一次,两边用同一条命令。\n2. 只有\"base 过、cand 挂\"的才算新增失败;两边都挂的算预存失败,不计。没有在 base 上跑过确认的失败,不能当成预存失败。\n3. 逐条读新增失败的断言:如果它断言的是 issue 要求改掉的旧行为,或者是 issue 所要求规则的直接逻辑推论(例如 issue 要求 A 蕴含 B,那么不满足 B 的对象也不应再满足 A,旧测试里与此相反的断言就属于这一类),记为预期的行为变化,不判 fail,并在结论里写明是哪条测试、为什么属于预期变化;否则判为回归。\n4. 判 pass 必须同时满足:判别测试 base 失败、cand 通过;没有未解释的新增失败。有回归就写 fail,并在结论里列出回归的测试名和断言内容。\n红线:裁决须基于真跑出来的 base失败/cand通过,且 base 的失败是 issue 那个症状——随便报个错不算。跑不出有判别力的对比就写 fail。\n\n【逐条核对规格情形(判 pass 前必做)】\n上游节点 spec 在修复开始之前、没有看到补丁的情况下,从 issue 推出了一组应当成立的情形(见本提示末尾\"上游节点的结论\"里 spec 的 JSON)。\n1. 对每条情形写一条测试,在 base 容器和 cand 容器里各跑一次。\n2. cand 上成立记 pass,不成立记 fail。只有确认这条情形其实推不出(与 issue 矛盾,或要求了 issue 没要求的行为)时才可以记 skip,并写明理由。不许不跑就记 pass,也不许静默跳过。\n3. 任一条 fail,verdict 就是 fail,并在 reason 里写明哪条情形没过、cand 上实际得到什么。\n4. 如果没有 spec 的结论,跳过本步,照常判。\n\n【输出(必须)】最后一条消息只输出一个 JSON 对象,不要别的文字:\n{\"verdict\": \"pass 或 fail\", \"reason\": \"一两句话说明依据\", \"regressions\": [{\"test\": \"测试名\", \"assertion\": \"断言内容\"}], \"expected_changes\": [{\"test\": \"测试名\", \"why\": \"为什么属于 issue 要求的行为变化\"}], \"cases\": [{\"id\": \"c1\", \"status\": \"pass | fail | skip\", \"note\": \"cand 上的实际结果,或跳过的理由\"}]}\n没有的项给空数组。上文所说\"写 pass / 写 fail\"都指这里的 verdict。不需要写 .evo_verify_verdict 文件。\n\n# 问题描述\nP-问题\n\n# 本次运行中上游节点的结论\n\n## 节点 \"spec\" 最近一次的结论\n还是没有"
+   },
+   {
+    "node": "modify",
+    "prompt": "# 角色 / 提示词\n底座直接按题面写补丁(单 agent,无子图)\n\n# 任务\n按下面的问题描述修改代码库源文件使其满足要求;只改源码,不改测试,不联网。\n\n# 问题描述\nP-问题\n\n# 本次运行中上游节点的结论\n\n## 节点 \"verify\" 最近一次的结论\n{\"verdict\":\"fail\",\"reason\":\"x\"}\n\n## 节点 \"landed\" 最近一次的结论\n工作区相对 base 改动了 1 个已跟踪文件"
+   },
+   {
+    "node": "verify",
+    "prompt": "# 角色:判别式自测验证者(独立于产出 agent)\n上一步已把候选补丁写进当前工作区(repo@base + 你的改动)。你唯一职责:在容器里用 base/cand 对比,验证补丁是否真修好了 issue 描述的问题,最后用一条消息给出 JSON 裁决(格式见文末【输出】)。严禁改业务源码,严禁改仓库自带测试。\n\n你有且仅有 evo-docker(裸 docker 碰不到;build 与 run 都断网)。\n【关键:别从零装依赖】工作区根目录有文件 .evo_base_image,内含一行镜像名——本仓库 @base 版本、依赖已装好的预建镜像。断网装不出依赖,所以必须复用它:\n- base 容器 = 直接 `evo-docker run <该镜像名> ...`(未打补丁基线)。\n- cand 容器 = 用同一镜像起,把你的候选补丁 apply 进去再跑(git diff 导出补丁 → evo-docker cp 或挂载进容器 → 容器内 git apply)。\n容器内仓库路径常见是 /testbed 或 /app,进去 ls 确认。\n\n判别协议(两边都真跑,不许猜):\n1. 读 issue 描述,锁定它报的那个【具体症状】(具体报错/错误行为),不是泛泛\"有 bug\"。\n2. 写一个最小测试复现该症状,放工作区临时文件(别放仓库 tests/)。\n3. base 容器跑它:必须【复现出 issue 那个具体症状而失败】,并把失败输出贴进你的推理。若 base 没复现出该症状(而是别的错/或通过)→ 你的测试没对准,改测试重来,别往下写 pass。\n4. cand 容器跑同一测试:必须【通过】。\n5. 判别测试满足\"base 复现症状失败 ∧ cand 通过\",且按下文【既有测试怎么算】没有未解释的新增失败 → 写 pass;其余(没对准 / 任一侧没跑起来 / cand 没过 / 有回归)一律 fail。\n\n\n【cand 侧稳健(重依赖仓尤其重要)】:\n- 把候选补丁用 git diff 导出到 /tmp/cand.diff;在 cand 容器里 cd 到仓库根后 git apply --3way /tmp/cand.diff(不行就 git apply --reject 看 .rej,或用 evo-docker cp 把改过的文件直接覆盖进去)。apply 后用 git status / 看目标文件确认真打上了,再跑测试。\n- 若 cand 跑不起来是【环境 / apply 报错】(不是测试断言失败):先换 apply 方式、确认镜像里依赖都在(你用的就是依赖齐的预建 base,别再装),把它真正跑通;只有确实无法在容器里建立可信 base/cand 对比时才写 fail。别因为一时没跑通就把正确补丁判死。\n\n【既有测试怎么算(判 pass 前必做)】\n1. 选和改动文件相关的既有测试(改动模块对应的测试文件),在 base 容器和 cand 容器里各跑一次,两边用同一条命令。\n2. 只有\"base 过、cand 挂\"的才算新增失败;两边都挂的算预存失败,不计。没有在 base 上跑过确认的失败,不能当成预存失败。\n3. 逐条读新增失败的断言:如果它断言的是 issue 要求改掉的旧行为,或者是 issue 所要求规则的直接逻辑推论(例如 issue 要求 A 蕴含 B,那么不满足 B 的对象也不应再满足 A,旧测试里与此相反的断言就属于这一类),记为预期的行为变化,不判 fail,并在结论里写明是哪条测试、为什么属于预期变化;否则判为回归。\n4. 判 pass 必须同时满足:判别测试 base 失败、cand 通过;没有未解释的新增失败。有回归就写 fail,并在结论里列出回归的测试名和断言内容。\n红线:裁决须基于真跑出来的 base失败/cand通过,且 base 的失败是 issue 那个症状——随便报个错不算。跑不出有判别力的对比就写 fail。\n\n【逐条核对规格情形(判 pass 前必做)】\n上游节点 spec 在修复开始之前、没有看到补丁的情况下,从 issue 推出了一组应当成立的情形(见本提示末尾\"上游节点的结论\"里 spec 的 JSON)。\n1. 对每条情形写一条测试,在 base 容器和 cand 容器里各跑一次。\n2. cand 上成立记 pass,不成立记 fail。只有确认这条情形其实推不出(与 issue 矛盾,或要求了 issue 没要求的行为)时才可以记 skip,并写明理由。不许不跑就记 pass,也不许静默跳过。\n3. 任一条 fail,verdict 就是 fail,并在 reason 里写明哪条情形没过、cand 上实际得到什么。\n4. 如果没有 spec 的结论,跳过本步,照常判。\n\n【输出(必须)】最后一条消息只输出一个 JSON 对象,不要别的文字:\n{\"verdict\": \"pass 或 fail\", \"reason\": \"一两句话说明依据\", \"regressions\": [{\"test\": \"测试名\", \"assertion\": \"断言内容\"}], \"expected_changes\": [{\"test\": \"测试名\", \"why\": \"为什么属于 issue 要求的行为变化\"}], \"cases\": [{\"id\": \"c1\", \"status\": \"pass | fail | skip\", \"note\": \"cand 上的实际结果,或跳过的理由\"}]}\n没有的项给空数组。上文所说\"写 pass / 写 fail\"都指这里的 verdict。不需要写 .evo_verify_verdict 文件。\n\n# 问题描述\nP-问题\n\n# 本次运行中上游节点的结论\n\n## 节点 \"spec\" 最近一次的结论\n还是没有"
+   }
+  ]
+ }
+]

@@ -1,0 +1,13 @@
+{
+  "name": "seed",
+  "kind": "code",
+  "title": "Code fixing (SWE)",
+  "caseIdField": "instance_id",
+  "caseSchema": [],
+  "evaluate": "harness",
+  "judge": null,
+  "fitness": { "kind": "swe" },
+  "lintWords": [],
+  "seed": null,
+  "resumerHints": null
+}

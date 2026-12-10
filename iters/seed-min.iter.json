@@ -1,0 +1,272 @@
+{
+  "formatVersion": "0.2.0",
+  "meta": {
+    "id": "seed-min",
+    "name": "Seed S0 · simplest agent writes a patch + gate (self-evolution starting point)",
+    "description": "Base seed: one claim (the base model writes the patch directly) → one check (gate: non-empty and self-tests pass). Generation 0 of self-evolution.",
+    "intents": [
+      "fix a bug",
+      "make failing tests pass",
+      "fix an issue",
+      "add a feature",
+      "iterate on a codebase",
+      "code iteration",
+      "iterate repo code",
+      "change code"
+    ]
+  },
+  "artifact": {
+    "class": "code",
+    "target": "registry://target/dockerfile-repo",
+    "materializer": "registry://materialize/docker-build"
+  },
+  "iterator": {
+    "graph": {
+      "entry": "modify",
+      "nodes": [
+        {
+          "id": "modify",
+          "kind": "claim",
+          "role": "底座直接按题面写补丁(单 agent,无子图)",
+          "skills": [
+            "registry://skill/modifier-generic"
+          ],
+          "output": {
+            "contract": "optimization",
+            "claims": [
+              "change.touchedPaths"
+            ]
+          },
+          "next": {
+            "to": "gate"
+          }
+        },
+        {
+          "id": "gate",
+          "kind": "check",
+          "impl": "registry://gate/seed/nonempty-selftest",
+          "on": {
+            "pass": "done",
+            "fail": {
+              "retry": "modify"
+            }
+          }
+        }
+      ]
+    },
+    "scheduler": {
+      "loops": [
+        {
+          "id": "redo",
+          "label": "Gate rejection → rewrite",
+          "from": "gate",
+          "to": "modify",
+          "maxIter": 3
+        }
+      ],
+      "retryBudget": 3,
+      "backtrackBudget": 2,
+      "infra": {
+        "no-reply": "registry://infra/same-model-retry",
+        "content-filter": "registry://infra/same-model-retry",
+        "truncated": "registry://infra/same-model-retry",
+        "gateway": "registry://infra/next-model",
+        "docker-ip": "registry://infra/retry-then-stop",
+        "docker-daemon": "registry://infra/retry-then-stop",
+        "docker-cgroup": "registry://infra/retry-then-stop",
+        "host-disk": "registry://infra/stop"
+      }
+    },
+    "contracts": {
+      "dataAnalysis": "registry://contract/data-analysis",
+      "optimization": "registry://contract/optimization",
+      "testReport": "registry://contract/test",
+      "review": "registry://contract/review",
+      "stageA": "registry://contract/modifier-stage",
+      "stageB": "registry://contract/modifier-stage",
+      "stageC": "registry://contract/modifier-stage",
+      "stageD": "registry://contract/modifier-stage",
+      "stageV": "registry://contract/modifier-stage",
+      "stageE": "registry://contract/modifier-stage",
+      "stageF": "registry://contract/modifier-stage"
+    },
+    "observability": {
+      "persist": [
+        "stage-artifacts",
+        "gate-verdicts",
+        "session-events",
+        "evidence-logs"
+      ]
+    },
+    "environment": {
+      "targetKit": "registry://env/target-kit/dockerfile-repo",
+      "codingAgent": "registry://env/coding-agent/cli",
+      "probe": "registry://env/probe-container"
+    }
+  },
+  "optimizer": {
+    "strategy": "registry://optimizer/graph-interp",
+    "selectParent": "single-line",
+    "propose": {
+      "impl": "registry://propose/rework-relay",
+      "inputs": [
+        "verdicts",
+        "trajectory"
+      ],
+      "target": "attributed-component",
+      "readScope": [
+        "visible",
+        "parent-diff"
+      ]
+    },
+    "accept": "absolute-gate",
+    "pool": {
+      "mode": "queue"
+    },
+    "archive": {
+      "shape": "line",
+      "keepRefuted": true,
+      "lineage": true,
+      "frontierByLevel": true
+    },
+    "evalStages": [
+      {
+        "name": "full",
+        "tasks": "train",
+        "size": 1,
+        "materialize": "M4",
+        "promoteIf": "passes-gate",
+        "terminal": true
+      }
+    ]
+  },
+  "fitness": {
+    "score": "registry://fitness/rule-line-pass",
+    "perInstance": true,
+    "feedback": "registry://fitness/rework-report",
+    "dims": [
+      {
+        "name": "fix-effect",
+        "role": "objective",
+        "source": "deterministic"
+      },
+      {
+        "name": "zero-regress",
+        "role": "constraint",
+        "source": "deterministic"
+      },
+      {
+        "name": "review-veto",
+        "role": "constraint",
+        "source": "judge"
+      },
+      {
+        "name": "review-concerns",
+        "role": "diagnostic",
+        "source": "judge"
+      }
+    ]
+  },
+  "taskSuite": {
+    "train": "registry://suite/single-issue",
+    "seed": 0
+  },
+  "budget": {
+    "primaryUnit": "wallClockSec",
+    "caps": {
+      "wallClockSec": 21600,
+      "llmCalls": 400
+    }
+  },
+  "materialization": {
+    "levels": [
+      {
+        "level": "M0",
+        "meaning": "静态:diff/schema/文本断言"
+      },
+      {
+        "level": "M1",
+        "meaning": "装载:注入 prompt/skill 跑一次会话"
+      },
+      {
+        "level": "M2",
+        "meaning": "构建:候选镜像 BUILD_NO_CACHE 真重建"
+      },
+      {
+        "level": "M3",
+        "meaning": "运行:起容器冒烟"
+      },
+      {
+        "level": "M4",
+        "meaning": "全量:复现自测 + 仓库测试 + 判别力自测"
+      }
+    ],
+    "route": "registry://materialize/route-code",
+    "acceptMin": "M4"
+  },
+  "evaluator": {
+    "ref": "registry://eval/repo-test-repro",
+    "kind": "mixed",
+    "frozen": true
+  },
+  "governance": {
+    "profile": "product",
+    "reviewerIsolation": true,
+    "holdoutSealed": true,
+    "gapGate": {
+      "max": 0
+    },
+    "hardPrereqs": [
+      "gate"
+    ],
+    "humanGate": "on-merge"
+  },
+  "editable": [
+    "/iterator/graph/nodes/0/models",
+    "/iterator/scheduler/retryBudget",
+    "/iterator/scheduler/backtrackBudget",
+    "/iterator/scheduler/loops/*/maxIter",
+    "/budget/caps"
+  ],
+  "inputs": [
+    {
+      "id": "issue",
+      "label": "Issue to fix / feature to add (issue link or description)",
+      "kind": "text",
+      "required": true,
+      "detect": "Ask the user; or infer from the symptoms described in the chat"
+    },
+    {
+      "id": "testCmd",
+      "label": "Test command",
+      "kind": "command",
+      "detect": "Check Makefile / package.json scripts / pytest.ini / go.mod; leave empty to detect by convention"
+    },
+    {
+      "id": "buildCmd",
+      "label": "Build command (compiled repositories)",
+      "kind": "command",
+      "detect": "Check Makefile / CMakeLists / configure; leave empty for interpreted languages"
+    },
+    {
+      "id": "regressionCmd",
+      "label": "Full regression command",
+      "kind": "command",
+      "detect": "Leave empty = use the test command"
+    },
+    {
+      "id": "baseCommit",
+      "label": "Baseline (branch or commit)",
+      "kind": "string",
+      "detect": "git rev-parse HEAD; leave empty = latest commit on the default branch"
+    }
+  ],
+  "console": {
+    "panels": [
+      "run",
+      "progress",
+      "files",
+      "diff"
+    ]
+  }
+}

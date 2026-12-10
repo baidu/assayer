@@ -1,0 +1,197 @@
+{
+  "formatVersion": "0.3.0",
+  "meta": {
+    "id": "ppt-gen2",
+    "name": "ppt seed · produce → self-check → judge",
+    "description": "Starting point for any artifact (slides / documents / prompt sets ...): a coding-agent produces the artifact into artifact/ according to the evolution goal and the case requirements; the host self-checks it (exists / can be opened); a frozen judge scores it against goal + rubric; a score ≥ threshold passes, otherwise the artifact is redone with the review comments, and handed to a human once retries are exhausted. Rendered with `evo iter seed init` from artifact / goal before use; the Resumer evolves the prompt, threshold, retries and graph structure.\n\nEvolution goal: Evolution goal: Produce ready-to-present .pptx slides for a tech talk: clear structure, one point per slide, a title slide and a summary slide, no placeholders; slide count as required",
+    "intents": [
+      "make a ppt"
+    ],
+    "origin": "evolver:ppt-evolved@gen-2"
+  },
+  "artifact": {
+    "class": "ppt",
+    "target": "registry://target/artifact"
+  },
+  "iterator": {
+    "graph": {
+      "entry": "outline",
+      "nodes": [
+        {
+          "id": "tries",
+          "kind": "store",
+          "backend": "counter"
+        },
+        {
+          "id": "outline",
+          "kind": "agent",
+          "backend": "coding-agent",
+          "role": "读材料、定叙事线、写机器可读的逐页内容稿 slides.py;只产出内容稿,不生成制品",
+          "prompt": {
+            "template": "你是课程讲义的内容设计者。你的唯一产物是工作区根目录下的 `slides.py`:一份机器可读的逐页内容稿;不要生成 pptx,不要写渲染脚本,不要在 artifact/ 下写任何文件。\n\n## 进化目标(所有题都要朝这个方向)\n{{goal}}\n\n## 本题需求(brief、rubric、参考资料路径都在下面的 case 里)\n{{case}}\n\n## 工作步骤\n1. 通读参考资料 `{{case.material}}`(可以用 Bash 读文件;没有材料就只依据 brief 与 rubric)。读的时候把事实、例子、数字逐条记下,包括具体数值、名称、步骤和结论。\n2. 先定叙事线,再分配材料:开场用一页点明本章要解决的问题和学习目标;主体按逻辑重新组织,可以合并、拆分、调序,不要照搬参考材料的分组和排列;结尾用总结页收束,并给出可执行的复习或行动项。页数、听众、时长按 brief 的硬性要求定,先确定总页数。\n3. 逐页设计内容,写进 `slides.py`。文件结构固定:\n   - `DECK = {\"title\": ..., \"subtitle\": ..., \"language\": ..., \"audience\": ...}`\n   - `SLIDES = [ {...}, ... ]`,按页码顺序;每项必须有 `n`(从 1 连续编号)、`kind`、`title`,以及该 kind 的字段。\n   - `kind` 只用下面几种,按内容选最合适的一种,不要连续多页都用 bullets:\n     - `title`: `title`, `subtitle`, `meta`(字符串列表,如课程/听众/时长)\n     - `section`: `title`, `subtitle`\n     - `bullets`: `title`, `bullets`(1–3 条,每条写全具体事实、数字、例子或步骤), `note`(可选:教师补充的推演、对比或易错点)\n     - `table`: `title`, `columns`(字符串列表), `rows`(字符串列表的列表), `takeaway`(一句话结论)\n     - `code`: `title`, `code`(完整可读的代码,不要省略号), `caption`\n     - `formula`: `title`, `formula`(用纯文本写公式), `explain`(字符串列表)\n     - `steps`: `title`, `steps`(有序步骤,字符串列表)\n     - `compare`: `title`, `left`={\"title\": ..., \"items\": [...]}, `right`={\"title\": ..., \"items\": [...]}\n   - 每页一个要点;`title` 是完整陈述句,能独立看懂这一页在讲什么;正文写全,不写“介绍 X”“注意 Y”这类空话,不用省略号、占位符或“等等”。每页正文约 60–90 个英文词(中文约 100–150 字),代码、表格除外,超过就拆页。\n   - 所有字段都填真实值,不要用 `...`、`TODO` 或占位符;`code` 字段用三引号字符串,避免转义问题。\n   - 需要图示时优先用 table / steps / compare 表达;材料本身是结构图时,用 table 列出组件与连接关系,不要为了版式堆砌元素。\n4. 覆盖核对:逐条对照 brief 与 rubric 的硬性要求,以及参考材料的每一条事实、例子、数字,确认每一项都分配到了某一页。发现遗漏就补页或补要点;不要把补内容的责任留给渲染阶段。\n5. 自检:运行 `python3 -c \"import slides; s=slides.SLIDES; assert [x['n'] for x in s]==list(range(1,len(s)+1)); assert all(x.get('title') for x in s); assert all(x.get('kind') in {'title','section','bullets','table','code','formula','steps','compare'} for x in s); assert slides.DECK.get('title') and slides.DECK.get('language'); print(len(s))\"` 确认 `SLIDES` 可导入、`n` 从 1 连续、每页 `title` 非空、`kind` 合法、总页数符合 brief;有问题先修再结束。检查同一术语、同一数字、同一例子在各页一致;不写与材料冲突或材料无法支持的说法。材料没有的背景可以补,但不要编造数字、引用或案例。\n\n## 输出\n最后一条消息只写简短总结:产物路径、总页数、覆盖核对结果(材料要点条数 / 已覆盖条数、硬性要求条数),最后一行是 JSON 摘要(不要加代码围栏):\n{\"slides\": 总页数, \"materialPoints\": 材料要点条数, \"covered\": 已分配到页的条数, \"requirements\": 题面硬性要求条数}\n不要在最后一条消息里重复整份大纲。"
+          },
+          "inputs": {
+            "goal": "task.goal",
+            "case": "task"
+          },
+          "next": {
+            "to": "produce"
+          },
+          "policy": {
+            "capabilities": {
+              "exec": true
+            }
+          }
+        },
+        {
+          "id": "produce",
+          "kind": "agent",
+          "backend": "coding-agent",
+          "role": "按 slides.py 写通用渲染器生成制品;有评审意见就照着改",
+          "prompt": {
+            "template": "你是制品生产者。逐页内容稿已经写好在 `{{case.workDir}}/slides.py`(包含 `DECK` 和 `SLIDES`);你的任务只是写一个通用渲染器,把它渲染成可直接放映的 .pptx。不要重新规划内容;除评审意见要求外,不要改写 `slides.py` 的正文。\n\n## 进化目标(所有题都要朝这个方向)\n{{goal}}\n\n## 本题需求\n{{case}}\n\n## 内容稿结构\n- `DECK = {\"title\": ..., \"subtitle\": ..., \"language\": ..., \"audience\": ...}`\n- `SLIDES = [{...}, ...]`,每项有 `n`、`kind`、`title` 和该 kind 的字段;kind 可能是 `title` / `section` / `bullets` / `table` / `code` / `formula` / `steps` / `compare`。\n- 先运行一行命令统计实际出现的 kind,例如:`python3 -c \"import slides; print(sorted({s['kind'] for s in slides.SLIDES}))\"`;只为这些 kind 写渲染函数;遇到未知 kind 就按 bullets 渲染,不要崩溃。字段可能缺失时用 `.get(...)` 取默认值,不要因为可选字段缺失而崩溃。\n\n## 要求\n- 在工作区根目录写 `build_deck.py`(不要放进 artifact/),用 python-pptx 把 `SLIDES` 渲染到 `{{case.workDir}}/artifact/` 下;文件名取 `DECK['title']` 的安全化形式(只保留字母数字、连字符和下划线;如果结果为空就用 `deck`),扩展名 .pptx。\n- 渲染器要通用、统一:标题页 / 章节页 / 页眉页脚 / 页码 / 配色 / 字体一致;每种 kind 一个函数;表格用真实表格,代码用等宽字体深色块,公式用居中大字,steps 用编号卡,compare 用左右两栏;文字自动换行,按长度选择字号,避免溢出。不要为单页写特例。\n- 一次写完整个脚本(可以分 2–3 段 heredoc 追加),运行构建;构建报错就修,最多 3 轮。\n- 构建成功后,用 python-pptx 抽取一次文本,检查:页数等于 `len(SLIDES)`、每页标题非空、没有 TODO / 占位符 / 省略号 / 残缺句;发现问题修到通过(最多 2 轮)。不要渲染图片、不要逐页预览、不要写版式测量脚本。\n- `artifact/` 里只放最终 .pptx,不放构建脚本、图片或临时文件。\n- 如果 `slides.py` 不存在或无法导入:{{#case.material}}先读 `{{case.material}}`,{{/case.material}}按上面的结构自己生成一份 `slides.py`,再继续。\n{{#feedback}}{{#_first}}\n## 上一版被评审打回,意见(逐条照着改;意见指向内容缺失或错误时,直接修改 `slides.py` 的对应页,做最小改动,然后重建)\n{{/_first}}- {{.}}\n{{/feedback}}\n最后用一句话说明产物在哪、是什么。"
+          },
+          "inputs": {
+            "goal": "task.goal",
+            "case": "task",
+            "feedback": "judge.reasons"
+          },
+          "next": {
+            "to": "selfCheck"
+          }
+        },
+        {
+          "id": "selfCheck",
+          "kind": "run",
+          "category": "exec",
+          "impl": "registry://run/artifact-selfcheck",
+          "next": {
+            "to": "selfGate"
+          }
+        },
+        {
+          "id": "selfGate",
+          "kind": "check",
+          "on": {
+            "ok": {
+              "to": "judge"
+            },
+            "bad": {
+              "to": "budget"
+            }
+          },
+          "eval": "rule",
+          "rules": [
+            {
+              "when": {
+                "op": "eq",
+                "args": [
+                  {
+                    "var": "selfCheck.ok"
+                  },
+                  {
+                    "lit": true
+                  }
+                ]
+              },
+              "key": "ok"
+            }
+          ],
+          "default": "bad"
+        },
+        {
+          "id": "judge",
+          "kind": "run",
+          "category": "score",
+          "impl": "registry://run/artifact-judge",
+          "next": {
+            "to": "scoreGate"
+          }
+        },
+        {
+          "id": "scoreGate",
+          "kind": "check",
+          "on": {
+            "pass": "done",
+            "fail": {
+              "to": "budget"
+            }
+          },
+          "eval": "rule",
+          "rules": [
+            {
+              "when": {
+                "op": "ge",
+                "args": [
+                  {
+                    "var": "judge.score"
+                  },
+                  {
+                    "var": "iter.threshold"
+                  }
+                ]
+              },
+              "key": "pass"
+            }
+          ],
+          "default": "fail"
+        },
+        {
+          "id": "budget",
+          "kind": "check",
+          "on": {
+            "under": {
+              "to": "produce",
+              "loop": "retry",
+              "limit": 10
+            },
+            "over": {
+              "escalate": "human"
+            }
+          },
+          "writes": [
+            "tries"
+          ],
+          "eval": "limit",
+          "counter": "tries",
+          "max": "iter.retries",
+          "increment": true
+        }
+      ]
+    },
+    "policies": {
+      "resilience": {
+        "impl": "registry://resilience/watchdog-rotate",
+        "quota": {
+          "perModel": 2
+        }
+      }
+    },
+    "config": {
+      "model": "GLM-5.4",
+      "goal": "基于题面(brief)与参考资料(material)制作可直接放映的 .pptx 课程讲义:先读材料再规划,覆盖材料中的事实、例子与数字以及题面的全部硬性要求,不遗漏、不编造;不照搬材料的分组与排列,结构与页序由你决定;开场点明问题与本章目标,结尾有总结;每页一个要点,表达完整具体,没有空话、占位符或残缺句;页数、听众、时长符合题面。",
+      "threshold": 0.6,
+      "retries": 2
+    }
+  },
+  "governance": {
+    "profile": "research",
+    "disabled": [
+      "reviewerIsolation",
+      "holdoutSealed",
+      "gapGate",
+      "hardPrereqs",
+      "humanGate"
+    ]
+  },
+  "editable": [
+    "/iterator/graph",
+    "/iterator/config",
+    "/iterator/policies"
+  ],
+  "lineage": {
+    "parentId": "ppt-evolved-gen-1",
+    "parentVersion": "gen-1",
+    "parentHash": "995938c3419154a9b480059dd7554d711a4cdc670d62061ce81ff34849481e8d"
+  }
+}

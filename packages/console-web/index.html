@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Assayer Console</title>
+    <script>
+      // 在首屏绘制前定主题,避免闪一下(默认明亮,用户可切暗色)
+      (function () {
+        try {
+          var m = localStorage.getItem('assayer-theme-mode');
+          if (m !== 'light' && m !== 'dark' && m !== 'system') m = localStorage.getItem('assayer-theme') === 'dark' ? 'dark' : 'system';
+          var t = m === 'system' ? (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : m;
+          document.documentElement.setAttribute('data-theme', t);
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

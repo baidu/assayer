@@ -1,0 +1,20 @@
+[
+  { "name": "g0-pass", "r2": "seed-min.iter.json", "v3": "seed-min.iter.json", "replies": { "modify": ["改好了"] }, "diffs": ["diff --git a/x b/x\n+1\n"], "verdicts": [], "landed": [] },
+  { "name": "g0-empty-diff-exhaust", "r2": "seed-min.iter.json", "v3": "seed-min.iter.json", "replies": { "modify": ["没改动"] }, "diffs": [""], "verdicts": [], "landed": [] },
+  { "name": "g4-pass", "r2": "seed-verify-decoupled.iter.json", "v3": "seed-gen4.iter.json", "replies": { "modify": ["m1"], "verify": ["v1"] }, "diffs": ["diff --git a/x b/x\n+1\n"], "verdicts": ["pass"], "landed": [] },
+  { "name": "g4-fail-then-pass", "r2": "seed-verify-decoupled.iter.json", "v3": "seed-gen4.iter.json", "replies": { "modify": ["m1", "m2"], "verify": ["v1", "v2"] }, "diffs": ["diff --git a/x b/x\n+1\n"], "verdicts": ["fail", "pass"], "landed": [] },
+  { "name": "g4-always-fail", "r2": "seed-verify-decoupled.iter.json", "v3": "seed-gen4.iter.json", "replies": { "modify": ["m"], "verify": ["v"] }, "diffs": ["diff --git a/x b/x\n+1\n"], "verdicts": ["fail"], "landed": [] },
+  { "name": "g4-pass-empty-diff", "r2": "seed-verify-decoupled.iter.json", "v3": "seed-gen4.iter.json", "replies": { "modify": ["m"], "verify": ["v"] }, "diffs": [""], "verdicts": ["pass"], "landed": [] },
+  { "name": "g9-pass", "r2": "seed-gen9-spec.iter.json", "v3": "seed-gen9.iter.json",
+    "replies": { "spec": ["{\"rule\":\"r\",\"cases\":[]}"], "modify": ["改了"], "verify": ["结论 {\"verdict\":\"pass\"}"] }, "diffs": ["diff --git a/x b/x\n+1\n"], "verdicts": [], "landed": [1] },
+  { "name": "g9-rework-with-feedback", "r2": "seed-gen9-spec.iter.json", "v3": "seed-gen9.iter.json",
+    "replies": { "spec": ["{\"rule\":\"r\"}"], "modify": ["m1", "m2"], "verify": ["{\"verdict\":\"fail\",\"reason\":\"漏了分支\"}", "{\"verdict\":\"pass\"}"] }, "diffs": ["diff --git a/x b/x\n+1\n"], "verdicts": [], "landed": [1, 1] },
+  { "name": "g9-landed-empty-then-ok", "r2": "seed-gen9-spec.iter.json", "v3": "seed-gen9.iter.json",
+    "replies": { "spec": ["{\"rule\":\"r\"}"], "modify": ["m1", "m2"], "verify": ["{\"verdict\":\"pass\"}"] }, "diffs": ["diff --git a/x b/x\n+1\n"], "verdicts": [], "landed": [0, 2] },
+  { "name": "g9-landed-always-empty", "r2": "seed-gen9-spec.iter.json", "v3": "seed-gen9.iter.json",
+    "replies": { "spec": ["{\"rule\":\"r\"}"], "modify": ["m"], "verify": ["{\"verdict\":\"pass\"}"] }, "diffs": [""], "verdicts": [], "landed": [0] },
+  { "name": "g9-verify-format-fix", "r2": "seed-gen9-spec.iter.json", "v3": "seed-gen9.iter.json",
+    "replies": { "spec": ["{\"rule\":\"r\"}"], "modify": ["m"], "verify": ["我验证完了,见上", "{\"verdict\":\"pass\"}"] }, "diffs": ["diff --git a/x b/x\n+1\n"], "verdicts": [], "landed": [1] },
+  { "name": "g9-spec-parse-error-and-rework-limit", "r2": "seed-gen9-spec.iter.json", "v3": "seed-gen9.iter.json",
+    "replies": { "spec": ["我拒绝", "还是没有"], "modify": ["m"], "verify": ["{\"verdict\":\"fail\",\"reason\":\"x\"}"] }, "diffs": ["diff --git a/x b/x\n+1\n"], "verdicts": [], "landed": [1] }
+]

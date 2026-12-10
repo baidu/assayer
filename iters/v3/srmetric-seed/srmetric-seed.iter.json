@@ -1,0 +1,175 @@
+{
+  "formatVersion": "0.3.0",
+  "meta": {
+    "id": "srmetric-seed",
+    "name": "image seed · produce → self-check → judge",
+    "description": "Starting point for 4x super-resolution of real-world photos: a vision-capable coding-agent opens the input image, upscales it with PIL into artifact/ (4x the input size, plus a side-by-side comparison); the host self-checks that it opens; a frozen scoring script compares the output with the reference image by PSNR / SSIM. Rendered with `evo iter seed init --topic srmetric` before use.\nEvolution goal: 4x super-resolution of real-world low-resolution photos: the output is 4x the size of the original; the score measures how close the output is to the high-resolution reference by PSNR and SSIM, compared with the baseline of upscaling the input with bicubic interpolation (equal to the baseline = 0.6, +0.2 per dB of PSNR gain); the content must stay identical to the original, and neither over-blurring nor over-sharpening earns points",
+    "intents": [
+      "edit an image"
+    ]
+  },
+  "artifact": {
+    "class": "image",
+    "target": "registry://target/artifact"
+  },
+  "iterator": {
+    "graph": {
+      "entry": "produce",
+      "nodes": [
+        {
+          "id": "tries",
+          "kind": "store",
+          "backend": "counter"
+        },
+        {
+          "id": "produce",
+          "kind": "agent",
+          "backend": "coding-agent",
+          "role": "打开原图、对照修改要求找缺陷并修好;有评审意见就照着改",
+          "prompt": {
+            "template": "file:prompts/produce.md"
+          },
+          "inputs": {
+            "goal": "task.goal",
+            "case": "task",
+            "feedback": "judge.reasons"
+          },
+          "next": {
+            "to": "selfCheck"
+          }
+        },
+        {
+          "id": "selfCheck",
+          "kind": "run",
+          "category": "exec",
+          "impl": "registry://run/artifact-selfcheck",
+          "next": {
+            "to": "selfGate"
+          }
+        },
+        {
+          "id": "selfGate",
+          "kind": "check",
+          "on": {
+            "ok": {
+              "to": "judge"
+            },
+            "bad": {
+              "to": "budget"
+            }
+          },
+          "eval": "rule",
+          "rules": [
+            {
+              "when": {
+                "op": "eq",
+                "args": [
+                  {
+                    "var": "selfCheck.ok"
+                  },
+                  {
+                    "lit": true
+                  }
+                ]
+              },
+              "key": "ok"
+            }
+          ],
+          "default": "bad"
+        },
+        {
+          "id": "judge",
+          "kind": "run",
+          "category": "score",
+          "impl": "registry://run/artifact-judge",
+          "next": {
+            "to": "scoreGate"
+          }
+        },
+        {
+          "id": "scoreGate",
+          "kind": "check",
+          "on": {
+            "pass": "done",
+            "fail": {
+              "to": "budget"
+            }
+          },
+          "eval": "rule",
+          "rules": [
+            {
+              "when": {
+                "op": "ge",
+                "args": [
+                  {
+                    "var": "judge.score"
+                  },
+                  {
+                    "var": "iter.threshold"
+                  }
+                ]
+              },
+              "key": "pass"
+            }
+          ],
+          "default": "fail"
+        },
+        {
+          "id": "budget",
+          "kind": "check",
+          "on": {
+            "under": {
+              "to": "produce",
+              "loop": "retry",
+              "limit": 10
+            },
+            "over": {
+              "escalate": "human"
+            }
+          },
+          "writes": [
+            "tries"
+          ],
+          "eval": "limit",
+          "counter": "tries",
+          "max": "iter.retries",
+          "increment": true
+        }
+      ]
+    },
+    "policies": {
+      "resilience": {
+        "impl": "registry://resilience/watchdog-rotate",
+        "quota": {
+          "perModel": 2
+        }
+      }
+    },
+    "config": {
+      "model": "Grok-4.7",
+      "goal": "对真实世界的低分辨率照片做 4 倍超分:输出尺寸为原图的 4 倍;评分按 PSNR 与 SSIM 衡量产物与高清参考图的接近程度,并与\"原图直接双三次放大\"这条基线比较(相同为 0.6 分,PSNR 每高 1 dB 加 0.2 分);画面内容必须与原图一致,不能靠过度模糊或过度锐化拿分",
+      "threshold": 0.6,
+      "retries": 2,
+      "topic": "srmetric"
+    }
+  },
+  "governance": {
+    "profile": "research",
+    "disabled": [
+      "reviewerIsolation",
+      "holdoutSealed",
+      "gapGate",
+      "hardPrereqs",
+      "humanGate"
+    ]
+  },
+  "editable": [
+    "/iterator/config",
+    "/iterator/agents",
+    "/iterator/gates",
+    "/iterator/graph",
+    "/iterator/templates",
+    "/iterator/policies",
+    "file:**"
+  ]
+}

@@ -1,0 +1,741 @@
+{
+ "formatVersion": "0.3.0",
+ "meta": {
+  "id": "resumer-evolver-v3",
+  "name": "Resumer evolver (v0.3)",
+  "description": "A single Resumer agent reads the survey and evidence and proposes one mechanism-level change per generation; candidates pass pre-run validation, derivation checks and a de-instantiation lint (the Resumer may optionally run a gold gate audit on the training cases) and are then scored on the training set; existing generations can be re-checked on demand before proposing; in-band noise or a Resumer request triggers a re-check; after the last generation the winner is chosen by pre-registered rules. The meta layer is frozen this round.",
+  "intents": [
+   "evolve the SWE solving workflow"
+  ],
+  "origin": "route2:stage-B"
+ },
+ "artifact": {
+  "class": "iter",
+  "target": "registry://target/v3-iter"
+ },
+ "iterator": {
+  "graph": {
+   "entry": "init",
+   "nodes": [
+    {
+     "id": "genCount",
+     "kind": "store",
+     "backend": "counter"
+    },
+    {
+     "id": "init",
+     "kind": "run",
+     "category": "exec",
+     "impl": "registry://evo/init",
+     "next": {
+      "to": "eval0"
+     }
+    },
+    {
+     "id": "eval0",
+     "kind": "run",
+     "category": "score",
+     "impl": "registry://evo/eval",
+     "next": {
+      "to": "validate0"
+     },
+     "inputs": {
+      "gen": "init.gen"
+     }
+    },
+    {
+     "id": "validate0",
+     "kind": "run",
+     "category": "score",
+     "impl": "registry://evo/validate",
+     "inputs": {
+      "gen": "init.gen"
+     },
+     "config": {
+      "k": 1
+     },
+     "next": {
+      "to": "admit0"
+     }
+    },
+    {
+     "id": "admit0",
+     "kind": "run",
+     "category": "exec",
+     "impl": "registry://evo/admit",
+     "next": {
+      "to": "genGate"
+     },
+     "inputs": {
+      "gen": "init.gen",
+      "status": {
+       "lit": "evaluated"
+      }
+     }
+    },
+    {
+     "id": "genGate",
+     "kind": "check",
+     "eval": "limit",
+     "counter": "genCount",
+     "max": 10,
+     "increment": true,
+     "on": {
+      "under": {
+       "to": "ws"
+      },
+      "over": {
+       "to": "final"
+      }
+     }
+    },
+    {
+     "id": "ws",
+     "kind": "run",
+     "category": "exec",
+     "impl": "registry://evo/workspace",
+     "next": {
+      "to": "generation"
+     }
+    },
+    {
+     "id": "generation",
+     "kind": "subgraph",
+     "template": "generation",
+     "next": {
+      "to": "genGate",
+      "loop": "gen"
+     },
+     "onExhausted": {
+      "to": "rejectGen"
+     }
+    },
+    {
+     "id": "rejectGen",
+     "kind": "run",
+     "category": "exec",
+     "impl": "registry://evo/admit",
+     "next": {
+      "to": "genGate",
+      "loop": "gen2"
+     },
+     "inputs": {
+      "gen": "ws.gen",
+      "status": {
+       "lit": "rejected"
+      },
+      "reason": "generation.reason"
+     }
+    },
+    {
+     "id": "final",
+     "kind": "run",
+     "category": "score",
+     "impl": "registry://evo/final",
+     "next": "done",
+     "config": {
+      "k": 3
+     }
+    }
+   ]
+  },
+  "templates": {
+   "generation": {
+    "entry": "propose",
+    "nodes": [
+     {
+      "id": "propose",
+      "kind": "agent",
+      "backend": "coding-agent",
+      "role": "resumer",
+      "prompt": {
+       "template": "file:prompts/resumer.md"
+      },
+      "inputs": {
+       "gen": "ws.gen",
+       "census": "ws.censusText",
+       "archive": "ws.archiveText",
+       "parent": "ws.defaultParent",
+       "repair": "mat.errors",
+       "lintHits": "lint.hits",
+       "precheckNote": "precheck.note",
+       "censusNow": "precheck.censusText",
+       "goldReport": "goldAudit.report",
+       "badReport": "badAudit.report",
+       "respNote": "resp.note",
+       "topic": "ws.topicText"
+      },
+      "args": {
+       "cwd": "ws.dir"
+      },
+      "policy": {
+       "capabilities": {
+        "exec": {
+         "allow": [
+          "shell"
+         ]
+        },
+        "network": false
+       },
+       "resilience": {
+        "timeoutMs": 10800000,
+        "impl": "registry://resilience/context-handoff",
+        "liveness": {
+         "killOn": [
+          "context>80%"
+         ]
+        }
+       }
+      },
+      "output": {
+       "parser": "registry://parser/last-json-object",
+       "retries": 2
+      },
+      "next": {
+       "to": "proposeOk"
+      }
+     },
+     {
+      "id": "proposeOk",
+      "kind": "check",
+      "eval": "rule",
+      "rules": [
+       {
+        "when": {
+         "op": "eq",
+         "args": [
+          {
+           "var": "propose.status"
+          },
+          {
+           "lit": "infra"
+          }
+         ]
+        },
+        "key": "infra"
+       },
+       {
+        "when": {
+         "op": "and",
+         "args": [
+          {
+           "op": "eq",
+           "args": [
+            {
+             "var": "propose.status"
+            },
+            {
+             "lit": "ok"
+            }
+           ]
+          },
+          {
+           "op": "exists",
+           "args": [
+            {
+             "var": "propose.parsed.precheck"
+            }
+           ]
+          },
+          {
+           "op": "not",
+           "args": [
+            {
+             "op": "exists",
+             "args": [
+              {
+               "var": "propose.parsed.change"
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        "key": "pre"
+       },
+       {
+        "when": {
+         "op": "eq",
+         "args": [
+          {
+           "var": "propose.status"
+          },
+          {
+           "lit": "ok"
+          }
+         ]
+        },
+        "key": "ok"
+       }
+      ],
+      "default": "bad",
+      "on": {
+       "ok": {
+        "to": "resp"
+       },
+       "bad": {
+        "to": "rej"
+       },
+       "pre": {
+        "to": "precheck"
+       },
+       "infra": {
+        "to": "cool"
+       }
+      }
+     },
+     {
+      "id": "cool",
+      "kind": "run",
+      "category": "exec",
+      "impl": "registry://evo/cooldown",
+      "inputs": {
+       "gen": "ws.gen",
+       "failure": "propose.infra"
+      },
+      "next": {
+       "to": "propose",
+       "loop": "infra",
+       "limit": 3
+      }
+     },
+     {
+      "id": "precheck",
+      "kind": "run",
+      "category": "score",
+      "impl": "registry://evo/precheck",
+      "next": {
+       "to": "propose",
+       "loop": "pre",
+       "limit": 2
+      },
+      "inputs": {
+       "gen": "ws.gen",
+       "request": "propose.parsed.precheck"
+      }
+     },
+     {
+      "id": "resp",
+      "kind": "run",
+      "category": "exec",
+      "impl": "registry://evo/respond",
+      "next": {
+       "to": "respCheck"
+      },
+      "inputs": {
+       "gen": "ws.gen",
+       "proposal": "propose.parsed"
+      }
+     },
+     {
+      "id": "respCheck",
+      "kind": "check",
+      "eval": "rule",
+      "rules": [
+       {
+        "when": {
+         "op": "eq",
+         "args": [
+          {
+           "var": "resp.ask"
+          },
+          {
+           "lit": true
+          }
+         ]
+        },
+        "key": "ask"
+       }
+      ],
+      "default": "ok",
+      "on": {
+       "ok": {
+        "to": "mat"
+       },
+       "ask": {
+        "to": "propose",
+        "loop": "resp",
+        "limit": 1
+       }
+      }
+     },
+     {
+      "id": "rej",
+      "kind": "run",
+      "category": "exec",
+      "impl": "registry://evo/admit",
+      "next": "return",
+      "inputs": {
+       "gen": "ws.gen",
+       "status": {
+        "lit": "rejected"
+       },
+       "reason": "propose.status"
+      }
+     },
+     {
+      "id": "mat",
+      "kind": "run",
+      "category": "exec",
+      "impl": "registry://evo/materialize",
+      "next": {
+       "to": "matCheck"
+      },
+      "inputs": {
+       "gen": "ws.gen",
+       "parent": "propose.parsed.parent",
+       "defaultParent": "ws.defaultParent"
+      }
+     },
+     {
+      "id": "matCheck",
+      "kind": "check",
+      "eval": "rule",
+      "rules": [
+       {
+        "when": {
+         "op": "eq",
+         "args": [
+          {
+           "var": "mat.ok"
+          },
+          {
+           "lit": true
+          }
+         ]
+        },
+        "key": "ok"
+       }
+      ],
+      "default": "bad",
+      "on": {
+       "ok": {
+        "to": "lint"
+       },
+       "bad": {
+        "to": "propose",
+        "loop": "repair",
+        "limit": 2
+       }
+      }
+     },
+     {
+      "id": "lint",
+      "kind": "run",
+      "category": "exec",
+      "impl": "registry://evo/lint",
+      "next": {
+       "to": "lintCheck"
+      },
+      "inputs": {
+       "gen": "ws.gen",
+       "changedPaths": "mat.changedPaths",
+       "changedFiles": "mat.changedFiles"
+      }
+     },
+     {
+      "id": "lintCheck",
+      "kind": "check",
+      "eval": "rule",
+      "rules": [
+       {
+        "when": {
+         "op": "eq",
+         "args": [
+          {
+           "var": "lint.clean"
+          },
+          {
+           "lit": true
+          }
+         ]
+        },
+        "key": "ok"
+       }
+      ],
+      "default": "hit",
+      "on": {
+       "ok": {
+        "to": "badAudit"
+       },
+       "hit": {
+        "to": "propose",
+        "loop": "delint",
+        "limit": 1
+       }
+      }
+     },
+     {
+      "id": "badAudit",
+      "kind": "run",
+      "category": "score",
+      "impl": "registry://evo/badaudit",
+      "role": "反例审计:候选改了门禁结构时,拿亲代误放题的已知错误补丁过候选的门;有放出回 propose 一次",
+      "next": {
+       "to": "badCheck"
+      },
+      "inputs": {
+       "gen": "ws.gen",
+       "parent": "propose.parsed.parent",
+       "defaultParent": "ws.defaultParent"
+      }
+     },
+     {
+      "id": "badCheck",
+      "kind": "check",
+      "eval": "rule",
+      "rules": [
+       {
+        "when": {
+         "op": "eq",
+         "args": [
+          {
+           "var": "badAudit.retry"
+          },
+          {
+           "lit": true
+          }
+         ]
+        },
+        "key": "retry"
+       }
+      ],
+      "default": "pass",
+      "on": {
+       "pass": {
+        "to": "goldGate"
+       },
+       "retry": {
+        "to": "propose",
+        "loop": "bad",
+        "limit": 1
+       }
+      }
+     },
+     {
+      "id": "goldGate",
+      "kind": "check",
+      "eval": "rule",
+      "rules": [
+       {
+        "when": {
+         "op": "exists",
+         "args": [
+          {
+           "var": "propose.parsed.goldAudit"
+          }
+         ]
+        },
+        "key": "need"
+       }
+      ],
+      "default": "no",
+      "on": {
+       "need": {
+        "to": "goldAudit"
+       },
+       "no": {
+        "to": "eval"
+       }
+      }
+     },
+     {
+      "id": "goldAudit",
+      "kind": "run",
+      "category": "score",
+      "impl": "registry://evo/goldaudit",
+      "next": {
+       "to": "goldCheck"
+      },
+      "inputs": {
+       "gen": "ws.gen",
+       "request": "propose.parsed.goldAudit"
+      }
+     },
+     {
+      "id": "goldCheck",
+      "kind": "check",
+      "eval": "rule",
+      "rules": [
+       {
+        "when": {
+         "op": "eq",
+         "args": [
+          {
+           "var": "goldAudit.retry"
+          },
+          {
+           "lit": true
+          }
+         ]
+        },
+        "key": "fail"
+       }
+      ],
+      "default": "pass",
+      "on": {
+       "pass": {
+        "to": "eval"
+       },
+       "fail": {
+        "to": "propose",
+        "loop": "gold",
+        "limit": 1
+       }
+      }
+     },
+     {
+      "id": "eval",
+      "kind": "run",
+      "category": "score",
+      "impl": "registry://evo/eval",
+      "next": {
+       "to": "recheckGate"
+      },
+      "inputs": {
+       "gen": "ws.gen",
+       "parent": "propose.parsed.parent"
+      }
+     },
+     {
+      "id": "recheckGate",
+      "kind": "check",
+      "eval": "rule",
+      "rules": [
+       {
+        "when": {
+         "op": "exists",
+         "args": [
+          {
+           "var": "propose.parsed.recheck"
+          }
+         ]
+        },
+        "key": "need"
+       },
+       {
+        "when": {
+         "op": "and",
+         "args": [
+          {
+           "op": "ge",
+           "args": [
+            {
+             "var": "eval.delta"
+            },
+            {
+             "lit": -3
+            }
+           ]
+          },
+          {
+           "op": "le",
+           "args": [
+            {
+             "var": "eval.delta"
+            },
+            {
+             "lit": 3
+            }
+           ]
+          }
+         ]
+        },
+        "key": "need"
+       }
+      ],
+      "default": "no",
+      "on": {
+       "need": {
+        "to": "recheck"
+       },
+       "no": {
+        "to": "validate"
+       }
+      }
+     },
+     {
+      "id": "recheck",
+      "kind": "run",
+      "category": "score",
+      "impl": "registry://evo/recheck",
+      "next": {
+       "to": "validate"
+      },
+      "inputs": {
+       "gen": "ws.gen",
+       "request": "propose.parsed.recheck"
+      }
+     },
+     {
+      "id": "validate",
+      "kind": "run",
+      "category": "score",
+      "impl": "registry://evo/validate",
+      "next": {
+       "to": "admit"
+      },
+      "inputs": {
+       "gen": "ws.gen",
+       "retest": "propose.parsed.valRetest.reason"
+      },
+      "config": {
+       "k": 1
+      }
+     },
+     {
+      "id": "admit",
+      "kind": "run",
+      "category": "exec",
+      "impl": "registry://evo/admit",
+      "next": "return",
+      "inputs": {
+       "gen": "ws.gen",
+       "parent": "propose.parsed.parent",
+       "status": {
+        "lit": "evaluated"
+       },
+       "proposal": "propose.parsed",
+       "iterHash": "mat.iterHash",
+       "goldAudit": "goldAudit.summary",
+       "badAudit": "badAudit.summary",
+       "changedPaths": "mat.changedPaths",
+       "changedFiles": "mat.changedFiles"
+      }
+     }
+    ]
+   }
+  },
+  "policies": {
+   "resilience": {
+    "impl": "registry://resilience/watchdog-rotate",
+    "quota": {
+     "perModel": 2
+    }
+   }
+  }
+ },
+ "taskSuite": {
+  "train": "registry://suite/route2_seed16",
+  "holdout": {
+   "ref": "registry://suite/test33",
+   "sealed": true
+  },
+  "seed": 0
+ },
+ "governance": {
+  "profile": "product",
+  "reviewerIsolation": true,
+  "holdoutSealed": true,
+  "gapGate": {
+   "max": 0
+  },
+  "hardPrereqs": [
+   "matCheck",
+   "lintCheck"
+  ],
+  "humanGate": "on-merge"
+ },
+ "editable": []
+}

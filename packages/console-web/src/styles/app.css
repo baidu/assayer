@@ -1,0 +1,607 @@
+/* Assayer 控制台 · 基础与通用组件(按钮、表单、胶囊、提示条、分段控件、日志)。布局见 workspace.css。 */
+
+* {
+    box-sizing: border-box;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-strong) transparent;
+}
+
+html,
+body,
+#root {
+    height: 100%;
+}
+
+body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: var(--fs-base)/1.5 var(--sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizelegibility;
+}
+
+::selection {
+    background: var(--accent-soft);
+}
+
+a {
+    color: var(--accent);
+    text-decoration: none;
+}
+
+a:hover {
+    text-decoration: underline;
+}
+
+/* 焦点:实色 outline(跟随圆角,不覆盖元素自身阴影);输入框另用 border + 柔环 */
+:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+}
+
+/* 中文标题不收字距,避免汉字挤在一起 */
+h1,
+h2,
+h3,
+h4 {
+    margin: 0;
+    font-weight: 600;
+    letter-spacing: 0;
+}
+
+.mono,
+code,
+pre {
+    font-family: var(--mono);
+}
+
+code {
+    font-size: var(--fs-sm);
+}
+
+pre {
+    margin: 0;
+    padding: 10px 12px;
+    font-size: var(--fs-sm);
+    line-height: 1.55;
+    overflow: auto;
+    background: var(--log-bg);
+    border-radius: var(--r-sm);
+}
+
+.note {
+    color: var(--text-3);
+    font-size: var(--fs-sm);
+}
+
+.ok-text {
+    color: var(--ok);
+}
+
+.bad-text {
+    color: var(--bad);
+}
+
+.spacer {
+    flex: 1;
+}
+
+.row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.stack {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+
+/* 折叠块:自绘 summary,箭头用 IconChevron,展开时转 90° */
+details > summary {
+    cursor: pointer;
+    color: var(--text-2);
+    font-size: var(--fs-md);
+    list-style: none;
+}
+
+details > summary::-webkit-details-marker {
+    display: none;
+}
+
+.sum {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 0;
+}
+
+.sum > .chev {
+    flex: none;
+    color: var(--text-3);
+    transition: transform var(--t-2) var(--ease);
+}
+
+details[open] > .sum > .chev {
+    transform: rotate(90deg);
+}
+
+/* 按钮:圆角矩形(和分段控件、输入框同一套形状);桌面端按下只靠底色反馈,不做缩放 */
+.btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 32px;
+    padding: 0 14px;
+    font: inherit;
+    font-size: var(--fs-md);
+    font-weight: 500;
+    color: var(--text-inv);
+    background: var(--primary);
+    border: 1px solid var(--primary);
+    border-radius: var(--r-ctl);
+    cursor: pointer;
+    white-space: nowrap;
+    transition:
+        background-color var(--t-1) var(--ease),
+        border-color var(--t-1) var(--ease),
+        opacity var(--t-1);
+}
+
+.btn:hover {
+    background: var(--primary-hover);
+    text-decoration: none;
+}
+
+.btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.btn.small {
+    height: 28px;
+    padding: 0 12px;
+    font-size: var(--fs-sm);
+}
+
+.btn.xs {
+    height: 24px;
+    padding: 0 9px;
+    font-size: var(--fs-sm);
+    border-radius: var(--r-ctl-in);
+}
+
+.btn.ghost {
+    color: var(--text);
+    background: transparent;
+    border-color: var(--border-strong);
+}
+
+.btn.ghost:hover {
+    background: var(--row-hover);
+}
+
+.btn.ghost:active {
+    background: var(--row-on);
+}
+
+.btn.danger {
+    color: var(--bad);
+    border-color: var(--bad);
+    border-color: color-mix(in srgb, var(--bad) 40%, var(--border));
+}
+
+.icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    color: var(--text-2);
+    background: transparent;
+    border: 0;
+    border-radius: var(--r-ctl);
+    cursor: pointer;
+    transition:
+        color var(--t-1) var(--ease),
+        background-color var(--t-1) var(--ease),
+        opacity var(--t-2) var(--ease);
+}
+
+.icon-btn:hover,
+.icon-btn.on {
+    color: var(--text);
+    background: var(--row-hover);
+    text-decoration: none;
+}
+
+.icon-btn:active {
+    background: var(--row-on);
+}
+
+.icon-btn svg {
+    display: block;
+}
+
+/* 蓝字:只用于跳转 / 查看 / 打开,不执行任何改变状态的操作(那些用 .btn) */
+.link-btn {
+    padding: 0;
+    font: inherit;
+    font-size: var(--fs-sm);
+    color: var(--accent);
+    background: none;
+    border: 0;
+    cursor: pointer;
+}
+
+.link-btn:hover {
+    text-decoration: underline;
+}
+
+.link-btn.with-ic {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+}
+
+.link-btn.with-ic:hover {
+    text-decoration: none;
+    opacity: 0.75;
+}
+
+/* 表单 */
+.field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 16px;
+}
+
+.field > label {
+    font-size: var(--fs-sm);
+    font-weight: 500;
+    color: var(--text-2);
+}
+
+.field .hint-text {
+    font-size: var(--fs-sm);
+    color: var(--text-3);
+}
+
+input:not([type='radio']),
+select,
+textarea {
+    width: 100%;
+    padding: 7px 10px;
+    font: inherit;
+    font-size: var(--fs-base);
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--r-ctl);
+    transition:
+        border-color var(--t-1) var(--ease),
+        box-shadow var(--t-2) var(--ease);
+}
+
+input:not([type='radio']),
+select {
+    height: 32px;
+}
+
+/* select 自绘箭头,两套主题下外观一致 */
+select {
+    appearance: none;
+    padding: 0 28px 0 10px;
+    cursor: pointer;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 10 10' fill='none' stroke='%238e8e93' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 4l2.5 2.5L7.5 4'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 10px center;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+    outline: none;
+    border-color: var(--focus);
+    box-shadow: var(--ring);
+}
+
+::placeholder {
+    color: var(--text-3);
+    opacity: 1;
+}
+
+textarea {
+    resize: vertical;
+    min-height: 60px;
+    line-height: 1.5;
+}
+
+textarea.big {
+    min-height: 160px;
+}
+
+/* 胶囊:只读状态标签,不可点。状态点:只有 loop 当前步骤会动,其它一律静止 */
+.pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 22px;
+    padding: 0 8px;
+    font-size: var(--fs-sm);
+    font-weight: 500;
+    white-space: nowrap;
+    border-radius: 999px;
+    color: var(--mut);
+    background: var(--mut-soft);
+    transition:
+        color var(--t-2) var(--ease),
+        background-color var(--t-2) var(--ease);
+}
+
+.pill.ok {
+    color: var(--ok);
+    background: var(--ok-soft);
+}
+
+.pill.warn {
+    color: var(--warn);
+    background: var(--warn-soft);
+}
+
+.pill.bad {
+    color: var(--bad);
+    background: var(--bad-soft);
+}
+
+.pill.info,
+.pill.run {
+    color: var(--info);
+    background: var(--info-soft);
+}
+
+.pill.run::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentcolor;
+}
+
+/* 状态点:形状也带信息(实心 = 正常 / 完成,空心环 = 要人处理),不只靠颜色 */
+.dot {
+    display: inline-block;
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--mut);
+}
+
+.dot.ok {
+    background: var(--ok-fill);
+}
+
+.dot.run,
+.dot.info {
+    background: var(--info);
+}
+
+.dot.warn {
+    background: none;
+    box-shadow: inset 0 0 0 1.5px var(--warn-fill);
+}
+
+.dot.bad {
+    background: none;
+    box-shadow: inset 0 0 0 1.5px var(--bad);
+}
+
+@keyframes rise {
+    from {
+        opacity: 0;
+        transform: translateY(4px);
+    }
+
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+@keyframes fade {
+    from {
+        opacity: 0;
+    }
+
+    to {
+        opacity: 1;
+    }
+}
+
+/* 提示条:除报错外都用中性底,不额外引入彩色块 */
+.alert {
+    padding: 9px 12px;
+    font-size: var(--fs-md);
+    border-radius: var(--r);
+    background: var(--surface-2);
+}
+
+.alert.err {
+    color: var(--bad);
+    background: var(--bad-soft);
+}
+
+.alert.good {
+    color: var(--ok);
+    background: var(--ok-soft);
+}
+
+.alert .note {
+    margin-top: 2px;
+}
+
+.alert ul {
+    margin: 4px 0 0;
+    padding-left: 18px;
+}
+
+/* 键值表 */
+.kv {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 6px 16px;
+    margin: 0;
+    font-size: var(--fs-md);
+}
+
+.kv dt {
+    color: var(--text-3);
+}
+
+.kv dd {
+    margin: 0;
+    word-break: break-word;
+}
+
+/* 空态 / 加载 */
+.empty {
+    padding: 28px 12px;
+    text-align: center;
+    color: var(--text-3);
+    font-size: var(--fs-md);
+}
+
+.spinner {
+    display: inline-block;
+    width: 16px;
+    height: 16px;
+    border: 1.75px solid var(--border-strong);
+    border-top-color: var(--text-2);
+    border-radius: 50%;
+    animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+/* 分段控件:底板跟着选中项滑动;按住时底板轻微收一下 */
+.seg {
+    position: relative;
+    display: inline-flex;
+    padding: 2px;
+    background: var(--surface-3);
+    border-radius: var(--r-ctl);
+    isolation: isolate;
+}
+
+.seg-thumb {
+    position: absolute;
+    top: 2px;
+    bottom: 2px;
+    left: 0;
+    z-index: -1;
+    background: var(--surface);
+    border-radius: var(--r-ctl-in);
+    box-shadow: var(--shadow-sm), var(--hairline);
+    transition:
+        transform 240ms var(--ease-sheet),
+        width 240ms var(--ease-sheet),
+        scale var(--t-1) var(--ease);
+}
+
+.seg:has(button.on:active) .seg-thumb {
+    scale: 0.96;
+}
+
+:root[data-theme='dark'] .seg-thumb {
+    background: #3a3a3a;
+}
+
+.seg button {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 12px;
+    font: inherit;
+    font-size: var(--fs-sm);
+    font-weight: 500;
+    color: var(--text-2);
+    background: none;
+    border: 0;
+    border-radius: var(--r-ctl-in);
+    cursor: pointer;
+    white-space: nowrap;
+    transition: color var(--t-2) var(--ease);
+}
+
+.seg button:focus-visible {
+    outline-offset: -2px;
+}
+
+.seg button:hover:not(:disabled) {
+    color: var(--text);
+}
+
+.seg button.on {
+    color: var(--text);
+}
+
+.seg button:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+/* 日志终端 */
+.log {
+    overflow: auto;
+    padding: 10px 12px;
+    font: var(--fs-xs)/1.6 var(--mono);
+    white-space: pre-wrap;
+    word-break: break-all;
+    color: var(--text-2);
+    background: var(--log-bg);
+    border-radius: var(--r-sm);
+}
+
+/* 减弱动态效果:去掉位移、缩放与循环;spinner 仍要转,否则看不出在加载 */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 1ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 1ms !important;
+        scroll-behavior: auto !important;
+    }
+
+    .spinner {
+        animation-duration: 1.6s !important;
+        animation-iteration-count: infinite !important;
+    }
+}
+
+/* 骨架屏(ui.tsx Skeleton) */
+.skel { display: grid; gap: 10px; padding: 8px 2px; }
+.skel-line { display: block; height: 10px; border-radius: 5px; background: linear-gradient(90deg, var(--surface-3) 0%, var(--surface-2, var(--surface-3)) 50%, var(--surface-3) 100%); background-size: 200% 100%; animation: skel-move 1.4s ease-in-out infinite; }
+@keyframes skel-move { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+@media (prefers-reduced-motion: reduce) { .skel-line { animation: none; } }

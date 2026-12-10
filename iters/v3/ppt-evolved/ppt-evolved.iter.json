@@ -1,0 +1,179 @@
+{
+  "formatVersion": "0.3.0",
+  "meta": {
+    "id": "ppt-evolved",
+    "name": "ppt seed · produce → self-check → judge",
+    "description": "Starting point for any artifact (slides / documents / prompt sets ...): a coding-agent produces the artifact into artifact/ according to the evolution goal and the case requirements; the host self-checks it (exists / can be opened); a frozen judge scores it against goal + rubric; a score ≥ threshold passes, otherwise the artifact is redone with the review comments, and handed to a human once retries are exhausted. Rendered with `evo iter seed init` from artifact / goal before use; the Resumer evolves the prompt, threshold, retries and graph structure.\n\nEvolution goal: Evolution goal: Produce ready-to-present .pptx slides for a tech talk: clear structure, one point per slide, a title slide and a summary slide, no placeholders; slide count as required",
+    "intents": [
+      "make a ppt"
+    ],
+    "origin": "evolver:ppt-seed@gen-2"
+  },
+  "artifact": {
+    "class": "ppt",
+    "target": "registry://target/artifact"
+  },
+  "iterator": {
+    "graph": {
+      "entry": "produce",
+      "nodes": [
+        {
+          "id": "tries",
+          "kind": "store",
+          "backend": "counter"
+        },
+        {
+          "id": "produce",
+          "kind": "agent",
+          "backend": "coding-agent",
+          "role": "按进化目标与本题需求生产制品;有评审意见就照着改",
+          "prompt": {
+            "template": "你是制品生产者。下面给你进化目标与本题需求,把最终产物做出来。\n\n## 进化目标(所有题都要朝这个方向)\n{{goal}}\n\n## 本题需求\n{{case}}\n\n## 要求\n- 最终产物全部写到 `{{case.workDir}}/artifact/` 下(主产物用最显眼的文件名;有多个文件就分主次)。\n- 产物格式不限,但必须是能直接打开放映的单个文件。\n- 动手前先列大纲:逐页写标题和要点,核对 brief 与 rubric 每条要求都已覆盖、页数符合限制、各页口径一致,然后一次写完完整文件。每页内容写全,不省略、不用占位符或省略号;示意用具体标签 / 代码 / 表格,不用抽象描述。\n{{#case.material}}\n- 参考资料在 `{{case.material}}`;先读它,再开始规划。\n{{/case.material}}\n{{^case.material}}\n- 本题无参考资料;按 brief 与 rubric 直接规划。\n{{/case.material}}\n- 写完即可,不需要手动验证或查找渲染工具;产物的存在性、可打开性和内容质量由管线节点校验。把 token 花在内容上。\n{{#feedback}}{{#_first}}\n## 上一版被评审打回,意见(逐条照着改)\n{{/_first}}- {{.}}\n{{/feedback}}\n最后用一句话说明产物在哪、是什么。",
+            "partials": {
+              "keep": "file:prompts/produce.md"
+            }
+          },
+          "inputs": {
+            "goal": "task.goal",
+            "case": "task",
+            "feedback": "judge.reasons"
+          },
+          "next": {
+            "to": "selfCheck"
+          }
+        },
+        {
+          "id": "selfCheck",
+          "kind": "run",
+          "category": "exec",
+          "impl": "registry://run/artifact-selfcheck",
+          "next": {
+            "to": "selfGate"
+          }
+        },
+        {
+          "id": "selfGate",
+          "kind": "check",
+          "on": {
+            "ok": {
+              "to": "judge"
+            },
+            "bad": {
+              "to": "budget"
+            }
+          },
+          "eval": "rule",
+          "rules": [
+            {
+              "when": {
+                "op": "eq",
+                "args": [
+                  {
+                    "var": "selfCheck.ok"
+                  },
+                  {
+                    "lit": true
+                  }
+                ]
+              },
+              "key": "ok"
+            }
+          ],
+          "default": "bad"
+        },
+        {
+          "id": "judge",
+          "kind": "run",
+          "category": "score",
+          "impl": "registry://run/artifact-judge",
+          "next": {
+            "to": "scoreGate"
+          }
+        },
+        {
+          "id": "scoreGate",
+          "kind": "check",
+          "on": {
+            "pass": "done",
+            "fail": {
+              "to": "budget"
+            }
+          },
+          "eval": "rule",
+          "rules": [
+            {
+              "when": {
+                "op": "ge",
+                "args": [
+                  {
+                    "var": "judge.score"
+                  },
+                  {
+                    "var": "iter.threshold"
+                  }
+                ]
+              },
+              "key": "pass"
+            }
+          ],
+          "default": "fail"
+        },
+        {
+          "id": "budget",
+          "kind": "check",
+          "on": {
+            "under": {
+              "to": "produce",
+              "loop": "retry",
+              "limit": 10
+            },
+            "over": {
+              "escalate": "human"
+            }
+          },
+          "writes": [
+            "tries"
+          ],
+          "eval": "limit",
+          "counter": "tries",
+          "max": "iter.retries",
+          "increment": true
+        }
+      ]
+    },
+    "policies": {
+      "resilience": {
+        "impl": "registry://resilience/watchdog-rotate",
+        "quota": {
+          "perModel": 2
+        }
+      }
+    },
+    "config": {
+      "model": "GLM-5.2",
+      "goal": "按给定 brief 与参考资料产出技术分享幻灯片：结构完整（开场一页讲清问题、主体要点分页展开、必要示意、结尾一页总结），符合 brief 的受众与页数要求，无占位符；判官 rubric 得分逐代提升",
+      "threshold": 0.6,
+      "retries": 2
+    }
+  },
+  "governance": {
+    "profile": "research",
+    "disabled": [
+      "reviewerIsolation",
+      "holdoutSealed",
+      "gapGate",
+      "hardPrereqs",
+      "humanGate"
+    ]
+  },
+  "editable": [
+    "/iterator/graph",
+    "/iterator/config",
+    "/iterator/policies"
+  ],
+  "lineage": {
+    "parentId": "ppt-seed-gen-1",
+    "parentVersion": "gen-1",
+    "parentHash": "1d3f8b381dda3a3f3329ca94d2d87fa28e46bc743b15103cc229070791eb97a5"
+  }
+}

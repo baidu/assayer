@@ -1,0 +1,173 @@
+/* iter 折进 issue 工作台:对话上方的工作流图、右栏「迭代」页签、对话里的载入选项。全部走 tokens.css 变量,随明暗主题。 */
+
+/* 对话上方:已载入条 + 工作流图(可折叠) */
+.iter-strip { margin: 8px 0 12px; border: 1px solid var(--border); border-radius: var(--r); background: var(--surface); }
+.iter-strip-head { display: flex; align-items: center; gap: 8px; padding: 8px 12px; font-size: var(--fs-md); color: var(--text-2); }
+.iter-strip-head b { color: var(--text); }
+.iter-strip-head .spacer { flex: 1; }
+.iter-strip-body { overflow: auto; max-height: 360px; padding: 0 12px 12px; border-top: 1px solid var(--border-soft); }
+.iter-err { color: var(--bad); background: var(--bad-soft); border-radius: var(--r-sm); padding: 6px 10px; margin: 8px 0; font-size: var(--fs-sm); white-space: pre-wrap; }
+.iter-unload-ask { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: var(--fs-sm); color: var(--text-2); }
+.iter-name-input { width: 180px; padding: 2px 8px; border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--surface); color: var(--text); font-size: var(--fs-sm); }
+.iter-err.inline { margin: 0; padding: 2px 8px; }
+
+/* 对话里的载入 / 改造 / 续跑选项 */
+.iter-opts { margin: 6px 0 10px; padding: 10px 12px; border: 1px dashed var(--border-strong); border-radius: var(--r); background: var(--surface-2); }
+.iter-opts-text { font-size: var(--fs-md); color: var(--text-2); margin-bottom: 8px; }
+.iter-opts-text.warn { color: var(--warn); }
+.iter-opts-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.iter-opt { padding: 5px 10px; border: 1px solid var(--border-strong); border-radius: var(--r-ctl); background: var(--surface); color: var(--text); cursor: pointer; font: inherit; font-size: var(--fs-md); }
+.iter-opt:hover { background: var(--row-hover); }
+.iter-opt.primary { background: var(--primary); color: var(--text-inv); border-color: var(--primary); }
+.iter-opt-score { margin-left: 4px; color: var(--text-3); font-size: var(--fs-xs); }
+.iter-opt.primary .iter-opt-score { color: inherit; opacity: 0.7; }
+
+/* 右栏「迭代」页签 */
+.run-panel { display: flex; flex-direction: column; gap: 8px; }
+.run-check { display: block; font-size: var(--fs-md); color: var(--text-2); }
+.run-args { width: 100%; padding: 6px 10px; border: 1px solid var(--border-strong); border-radius: var(--r-ctl); background: var(--surface); color: var(--text); font: inherit; }
+.run-actions { display: flex; gap: 6px; }
+.run-btn { flex: 1; padding: 7px; border: 0; border-radius: var(--r-ctl); background: var(--primary); color: var(--text-inv); cursor: pointer; font: inherit; }
+.run-btn.ghost { flex: none; background: var(--surface-3); color: var(--text); }
+.run-btn:disabled { opacity: 0.5; cursor: default; }
+.run-result { border: 1px solid var(--border); border-radius: var(--r); padding: 8px 10px; font-size: var(--fs-md); }
+.run-done { border-color: var(--ok-fill); background: var(--ok-soft); }
+.run-failed, .run-blocked, .run-interrupted { border-color: var(--bad); background: var(--bad-soft); }
+.run-badge { display: inline-block; font-size: var(--fs-xs); padding: 1px 8px; border-radius: 999px; background: var(--surface-3); margin-right: 6px; }
+.run-ung { background: var(--bad-soft); color: var(--bad); }
+.run-exit { font-size: var(--fs-xs); color: var(--text-3); }
+.run-detail, .run-plan, .run-log { background: var(--log-bg); color: var(--text); padding: 8px; border-radius: var(--r-sm); font: var(--fs-xs) var(--mono); white-space: pre-wrap; margin: 6px 0 0; }
+.run-log { max-height: 280px; overflow: auto; }
+.run-ln-err { color: var(--bad); }
+.run-files { margin-top: 4px; }
+
+/* SVG 图 */
+.wf-svg { display: block; }
+.wf-node-id { font-size: 12px; font-weight: 600; fill: var(--text); }
+.wf-node-sub { font-size: 11px; fill: var(--text-3); }
+.wf-edge-label { font-size: 11px; fill: var(--bad); }
+
+.iter-strip-head .chev { color: var(--text-3); transition: transform var(--t-2) var(--ease); }
+.iter-strip-head .chev.open { transform: rotate(90deg); }
+
+/* 进化面板:代表 / 当前代摘要 / 代详情 / 固化 */
+.evo-table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
+.evo-table th { text-align: left; color: var(--text-3); font-weight: 500; padding: 2px 6px; border-bottom: 1px solid var(--border-soft); }
+.evo-table td { padding: 3px 6px; border-bottom: 1px solid var(--border-soft); vertical-align: middle; }
+.evo-table tbody tr { cursor: pointer; }
+.evo-table tbody tr:hover { background: var(--row-hover); }
+.evo-table tbody tr.sel { background: var(--surface-2); }
+.evo-table tbody tr.dim { opacity: 0.6; }
+.evo-in { color: var(--text-3); }
+.evo-out { color: var(--ok-fill); font-weight: 600; }
+.evo-final { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: var(--fs-md); }
+.evo-test { padding: 1px 8px; border-radius: 999px; background: var(--accent-weak, #eef2ff); color: var(--accent, #4338ca); font-size: var(--fs-sm); }
+.evo-current, .evo-detail-h { border: 1px solid var(--border); border-radius: var(--r); padding: 8px 10px; font-size: var(--fs-md); display: flex; flex-direction: column; gap: 6px; }
+.evo-detail-h { flex-direction: row; align-items: center; gap: 8px; }
+.evo-current-h { display: flex; align-items: center; gap: 6px; }
+.evo-current-h .spacer { flex: 1; }
+.evo-phases { display: flex; flex-wrap: wrap; gap: 4px; }
+.evo-phase { font-style: normal; font-size: var(--fs-xs); padding: 1px 8px; border-radius: 999px; border: 1px solid var(--border); color: var(--text-3); }
+.evo-phase.done { color: var(--text-2); border-color: var(--border-strong); }
+.evo-phase.on { background: var(--primary); color: var(--text-inv); border-color: var(--primary); }
+.evo-cases { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.evo-prose { font-size: var(--fs-md); white-space: pre-wrap; line-height: 1.5; }
+.evo-list { margin: 0; padding-left: 18px; font-size: var(--fs-sm); }
+.evo-list li { margin: 2px 0; }
+.evo-notes { max-height: 240px; }
+.evo-graph { max-width: 100%; }
+.evo-fold { cursor: pointer; }
+.evo-fold:hover rect { stroke: var(--border-strong); }
+.evo-fold-text { font-size: 11px; fill: var(--text-3); }
+.evo-node.removed rect { fill: var(--surface-2); }
+.evo-state { font-size: 10px; fill: var(--text-3); font-weight: 500; }
+.evo-node.changed .evo-state { fill: #6366f1; }
+.evo-node.added .evo-state { fill: #10b981; }
+
+/* 进化配置页:分组 / 对话回填标记 / 读图能力 / 预算 / 确认 */
+.run-groups { display: flex; flex-direction: column; gap: 10px; }
+.run-group { border: 1px solid var(--border); border-radius: var(--r); padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
+.run-group-h { display: flex; align-items: center; gap: 10px; font-size: var(--fs-sm); font-weight: 600; color: var(--text-2); }
+.run-group-h .link-btn { margin-left: auto; }
+.run-filled { margin-left: 6px; padding: 0 6px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: 11px; font-weight: 500; }
+.run-vision { margin-left: 6px; padding: 0 6px; border-radius: 999px; font-size: 11px; background: var(--bg-3, #e2e8f0); color: var(--text-2); }
+.run-vision.v-vision { background: var(--ok-soft); color: var(--ok); }
+.run-vision.v-text, .run-vision.v-unavailable { background: var(--bad-soft); color: var(--bad); }
+.run-budget { margin-left: auto; font-weight: 500; color: var(--text-2); font-size: var(--fs-sm); }
+.run-budget.over { color: var(--bad); font-weight: 600; }
+.run-confirm { color: var(--bad); }
+
+/* 字段名旁的「?」:悬停看完整说明 */
+.run-help {
+    display: inline-block;
+    margin-left: 4px;
+    width: 14px;
+    height: 14px;
+    line-height: 14px;
+    border-radius: 50%;
+    background: var(--surface-3);
+    color: var(--text-3);
+    font-size: 10px;
+    text-align: center;
+    cursor: help;
+    user-select: none;
+}
+
+.run-help:hover {
+    background: var(--accent-soft);
+    color: var(--accent);
+}
+.run-filled-note {
+    margin: 0 0 6px;
+}
+
+/* 进化配置:预算一行常驻;其余字段折叠 */
+.run-budget-line {
+    margin: 4px 0 8px;
+    font-size: var(--fs-sm);
+    color: var(--text-2);
+}
+
+.run-budget-line.over {
+    color: var(--warn);
+}
+
+.run-more {
+    margin: 4px 0 8px;
+    border: 1px solid var(--border-soft);
+    border-radius: 10px;
+    padding: 6px 10px;
+}
+
+.run-more > summary {
+    cursor: pointer;
+    font-size: var(--fs-sm);
+    color: var(--text-3);
+    user-select: none;
+}
+
+.run-more > summary:hover {
+    color: var(--text);
+}
+
+.run-more .run-fields {
+    margin-top: 8px;
+}
+
+/* 进化结果(EvoResult):为什么选 / 对比表 / test 逐题卡 / 谱系 */
+.evo-why { font-size: var(--fs-md); padding: 6px 10px; border-left: 3px solid var(--accent, #4338ca); background: var(--surface-2); border-radius: 4px; }
+.evo-compare tbody tr { cursor: default; }
+.evo-compare tbody tr:hover { background: transparent; }
+.evo-good { color: #059669; }
+.evo-bad { color: #dc2626; }
+.evo-case-card { border: 1px solid var(--border-soft); border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
+.evo-case-h { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.evo-reasons ul { margin: 4px 0 0; }
+.evo-lineage { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; }
+.evo-lineage summary { cursor: pointer; }
+.evo-allfiles > summary { cursor: pointer; padding: 4px 0; }
+.evo-html { width: 100%; height: 70vh; border: 1px solid var(--border-soft); border-radius: 6px; background: #fff; }
+.thumb-file { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 96px; background: var(--surface-2); border: 1px solid var(--border-soft); cursor: pointer; }
+.thumb-file-ext { font-weight: 600; color: var(--text-3); font-size: var(--fs-md); }
+/* 条带占位:和收起的条带同高(头部一行),内容是一条骨架线 */
+.iter-strip-ph .iter-strip-head { min-height: 44px; box-sizing: border-box; }

@@ -1,0 +1,385 @@
+{
+  "formatVersion": "0.2.0",
+  "meta": {
+    "id": "touchstone",
+    "name": "Touchstone · evolver (multi-generation proposals + eval + selection)",
+    "description": "A single Resumer agent reads the survey and evidence and proposes one mechanism-level change to seedIter per generation; candidates pass pre-run validation, derivation checks and a de-instantiation lint (optional gold gate audit), then are scored on the training set; in-band noise or a Resumer request triggers a re-check; after the last generation the winner is chosen by pre-registered rules. The best generation can be frozen into a library execution iter. The graph is descriptive; runs are driven by the evolver strategy.",
+    "intents": [
+      "evolve an iter",
+      "evolve the solving workflow",
+      "improve the iter itself",
+      "evolver",
+      "multi-generation evolution",
+      "evolve prompt / gates / orchestration",
+      "iterate on the iterator",
+      "evolve seed / touchstone",
+      "evolution",
+      "iteratively optimize an artifact",
+      "automatic improvement"
+    ],
+    "role": "evolve"
+  },
+  "artifact": {
+    "class": "code",
+    "target": "registry://target/dockerfile-repo",
+    "materializer": "registry://materialize/docker-build"
+  },
+  "iterator": {
+    "graph": {
+      "entry": "propose",
+      "nodes": [
+        {
+          "id": "propose",
+          "kind": "claim",
+          "role": "Resumer 读普查与证据,对 seedIter 提一个机制级改动",
+          "skills": [
+            "registry://skill/modifier-generic"
+          ],
+          "output": {
+            "contract": "optimization",
+            "claims": [
+              "change.touchedPaths"
+            ]
+          },
+          "next": {
+            "to": "gate"
+          }
+        },
+        {
+          "id": "gate",
+          "kind": "check",
+          "impl": "registry://gate/seed/nonempty-selftest",
+          "on": {
+            "pass": "done",
+            "fail": {
+              "retry": "propose"
+            }
+          }
+        }
+      ]
+    },
+    "scheduler": {
+      "loops": [
+        {
+          "id": "rework",
+          "label": "Candidate failed validation → continue with the errors",
+          "from": "gate",
+          "to": "propose",
+          "maxIter": 3
+        }
+      ],
+      "retryBudget": 3,
+      "backtrackBudget": 2,
+      "infra": {
+        "no-reply": "registry://infra/same-model-retry",
+        "content-filter": "registry://infra/same-model-retry",
+        "truncated": "registry://infra/same-model-retry",
+        "gateway": "registry://infra/next-model",
+        "docker-ip": "registry://infra/retry-then-stop",
+        "docker-daemon": "registry://infra/retry-then-stop",
+        "docker-cgroup": "registry://infra/retry-then-stop",
+        "host-disk": "registry://infra/stop"
+      }
+    },
+    "contracts": {
+      "dataAnalysis": "registry://contract/data-analysis",
+      "optimization": "registry://contract/optimization",
+      "testReport": "registry://contract/test",
+      "review": "registry://contract/review",
+      "stageA": "registry://contract/modifier-stage",
+      "stageB": "registry://contract/modifier-stage",
+      "stageC": "registry://contract/modifier-stage",
+      "stageD": "registry://contract/modifier-stage",
+      "stageV": "registry://contract/modifier-stage",
+      "stageE": "registry://contract/modifier-stage",
+      "stageF": "registry://contract/modifier-stage"
+    },
+    "observability": {
+      "persist": [
+        "stage-artifacts",
+        "gate-verdicts",
+        "session-events",
+        "evidence-logs"
+      ]
+    },
+    "environment": {
+      "targetKit": "registry://env/target-kit/dockerfile-repo",
+      "codingAgent": "registry://env/coding-agent/cli",
+      "probe": "registry://env/probe-container"
+    }
+  },
+  "optimizer": {
+    "strategy": "registry://optimizer/touchstone",
+    "selectParent": "score-child-prop",
+    "propose": {
+      "impl": "registry://propose/rework-relay",
+      "inputs": [
+        "verdicts",
+        "trajectory"
+      ],
+      "target": "attributed-component",
+      "readScope": [
+        "visible",
+        "parent-diff"
+      ]
+    },
+    "accept": "relative-to-parent",
+    "pool": {
+      "mode": "queue"
+    },
+    "archive": {
+      "shape": "tree",
+      "keepRefuted": true,
+      "lineage": true,
+      "frontierByLevel": true
+    },
+    "evalStages": [
+      {
+        "name": "train",
+        "tasks": "train",
+        "size": 16,
+        "materialize": "M4",
+        "promoteIf": "passes-gate",
+        "terminal": true
+      }
+    ]
+  },
+  "fitness": {
+    "score": "registry://fitness/rule-line-pass",
+    "perInstance": true,
+    "feedback": "registry://fitness/rework-report",
+    "dims": [
+      {
+        "name": "fix-effect",
+        "role": "objective",
+        "source": "deterministic"
+      },
+      {
+        "name": "zero-regress",
+        "role": "constraint",
+        "source": "deterministic"
+      },
+      {
+        "name": "review-veto",
+        "role": "constraint",
+        "source": "judge"
+      },
+      {
+        "name": "review-concerns",
+        "role": "diagnostic",
+        "source": "judge"
+      }
+    ]
+  },
+  "taskSuite": {
+    "train": "registry://suite/single-issue",
+    "seed": 0
+  },
+  "budget": {
+    "primaryUnit": "wallClockSec",
+    "caps": {
+      "wallClockSec": 259200,
+      "llmCalls": 20000
+    }
+  },
+  "materialization": {
+    "levels": [
+      {
+        "level": "M0",
+        "meaning": "静态:diff/schema/文本断言"
+      },
+      {
+        "level": "M1",
+        "meaning": "装载:注入 prompt/skill 跑一次会话"
+      },
+      {
+        "level": "M2",
+        "meaning": "构建:候选镜像 BUILD_NO_CACHE 真重建"
+      },
+      {
+        "level": "M3",
+        "meaning": "运行:起容器冒烟"
+      },
+      {
+        "level": "M4",
+        "meaning": "全量:复现自测 + 仓库测试 + 判别力自测"
+      }
+    ],
+    "route": "registry://materialize/route-code",
+    "acceptMin": "M4"
+  },
+  "evaluator": {
+    "ref": "registry://eval/repo-test-repro",
+    "kind": "mixed",
+    "frozen": true
+  },
+  "governance": {
+    "profile": "product",
+    "reviewerIsolation": true,
+    "holdoutSealed": true,
+    "gapGate": {
+      "max": 0
+    },
+    "hardPrereqs": [
+      "gate"
+    ],
+    "humanGate": "on-merge"
+  },
+  "editable": [
+    "/iterator/graph/nodes/0/models",
+    "/iterator/scheduler/retryBudget",
+    "/iterator/scheduler/backtrackBudget",
+    "/iterator/scheduler/loops/*/maxIter",
+    "/budget/caps"
+  ],
+  "inputs": [
+    {
+      "id": "topic",
+      "label": "What to evolve: code = SWE solving workflow (harness evaluation); artifact = any artifact (slides / documents / prompt sets ..., LLM-judge evaluation)",
+      "kind": "text",
+      "required": false,
+      "flag": "--topic",
+      "default": "seed",
+      "detect": "Code repository in the directory → code; user asks for slides / documents / artifacts → artifact"
+    },
+    {
+      "id": "artifact",
+      "label": "Artifact class (required for artifact topics): ppt / doc / prompt-set ...",
+      "kind": "text",
+      "required": false,
+      "flag": "--artifact",
+      "detect": "Take the noun the user uses for the artifact; lowercase letters, digits and hyphens"
+    },
+    {
+      "id": "goal",
+      "label": "Evolution goal (required for artifact topics): what makes a good artifact; the judge scores against it",
+      "kind": "text",
+      "required": false,
+      "flag": "--goal",
+      "detect": "Ask the user; one sentence to one paragraph"
+    },
+    {
+      "id": "resumerModel",
+      "label": "Model for the evolver itself (optional; leave empty to use the environment default)",
+      "kind": "text",
+      "required": false,
+      "flag": "--resumer-model",
+      "detect": "Leave empty; fine for image artifacts too, the evolver only reads text evidence"
+    },
+    {
+      "id": "seedModel",
+      "label": "Starting model of the iter being evolved (optional; overrides the seed's agent-node model, the Resumer may change it during evolution)",
+      "kind": "text",
+      "required": false,
+      "flag": "--seed-model",
+      "detect": "For image / design artifacts run evo iter models --vision first and pick a vision-capable model; leave empty for text"
+    },
+    {
+      "id": "judgeModel",
+      "label": "Evaluation judge model (optional; frozen within one evolution)",
+      "kind": "text",
+      "required": false,
+      "flag": "--judge-model",
+      "detect": "For image / design artifacts run evo iter models --vision first and pick a vision-capable model; leave empty for text"
+    },
+    {
+      "id": "dataset",
+      "label": "Dataset jsonl: one case per line, {id, input:{...}, judge?:{rubric, reference, script?}} (code = SWE-bench: training-case metadata)",
+      "kind": "path",
+      "required": true,
+      "flag": "--dataset",
+      "detect": "Path given by the user; artifact cases / requirements must be organized in this format (evo iter dataset can help split it)"
+    },
+    {
+      "id": "split",
+      "label": "Automatic split ratio (artifact, when no ready-made ids file is given): train/val/test",
+      "kind": "text",
+      "required": false,
+      "flag": "--split",
+      "default": "0.6/0.2/0.2",
+      "detect": "With few cases use 0.7/0.3/0 to split into train / val only"
+    },
+    {
+      "id": "seedIter",
+      "label": "Iter to evolve (required for code: seed-min / the id of a frozen derived iter or a .iter.json path; leave empty for artifact = the generic artifact seed from seed init)",
+      "kind": "path",
+      "required": false,
+      "flag": "--seed-iter",
+      "detect": "An id from evo iter list, or a .iter.json under iters/"
+    },
+    {
+      "id": "suiteIds",
+      "label": "Training-case id list file (frozen; for artifact, providing it skips --split)",
+      "kind": "path",
+      "required": false,
+      "flag": "--suite-ids",
+      "detect": "Ids file of the train split, one id per line"
+    },
+    {
+      "id": "testIds",
+      "label": "Test-set id list (optional for artifact; run once after final selection, results go to the final-selection card)",
+      "kind": "path",
+      "required": false,
+      "flag": "--test-ids",
+      "detect": "Ids file of the test split"
+    },
+    {
+      "id": "suiteName",
+      "label": "Suite name (required for code; defaults to <artifact>-train for artifact)",
+      "kind": "text",
+      "required": false,
+      "flag": "--suite-name",
+      "detect": "e.g. myrepo-train / s1"
+    },
+    {
+      "id": "harness",
+      "label": "Evaluation experiment directory (required for code; contains scripts/batch.sh and out/)",
+      "kind": "path",
+      "required": false,
+      "flag": "--harness",
+      "detect": "Experiment directory, e.g. ./out/my-experiment"
+    },
+    {
+      "id": "maxGens",
+      "label": "Max generations to run",
+      "kind": "number",
+      "required": false,
+      "flag": "--max-gens",
+      "default": 9,
+      "detect": "Defaults to 9 when empty"
+    },
+    {
+      "id": "conc",
+      "label": "Evaluation concurrency",
+      "kind": "number",
+      "required": false,
+      "flag": "--conc",
+      "default": 1,
+      "detect": "Based on CPU cores; 1 on a small machine, 8 on a large one"
+    },
+    {
+      "id": "valIds",
+      "label": "External validation-set id list (optional; used only for adoption checks / final selection)",
+      "kind": "path",
+      "required": false,
+      "flag": "--val-ids",
+      "detect": "Ids file of the val split"
+    },
+    {
+      "id": "goldDir",
+      "label": "Gold gate-audit directory (optional for code; gold patches and scoring of the training cases)",
+      "kind": "path",
+      "required": false,
+      "flag": "--gold-dir",
+      "detect": "Directory with <case>.patch files / scoring results"
+    }
+  ],
+  "console": {
+    "panels": [
+      "run",
+      "progress",
+      "files",
+      "diff"
+    ]
+  }
+}

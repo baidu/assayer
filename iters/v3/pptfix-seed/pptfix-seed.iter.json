@@ -1,0 +1,175 @@
+{
+  "formatVersion": "0.3.0",
+  "meta": {
+    "id": "pptfix-seed",
+    "name": "ppt seed · produce → self-check → judge",
+    "description": "Starting point for any artifact (slides / documents / prompt sets ...): a coding-agent produces the artifact into artifact/ according to the evolution goal and the case requirements; the host self-checks it (exists / can be opened); a frozen judge scores it against goal + rubric; a score ≥ threshold passes, otherwise the artifact is redone with the review comments, and handed to a human once retries are exhausted. Rendered with `evo iter seed init` from artifact / goal before use; the Resumer evolves the prompt, threshold, retries and graph structure.\n\nEvolution goal: Evolution goal: Fix layout defects in a presentation (.pptx): text overflowing or out of its box, misaligned elements in a row, inconsistent sizes among similar elements, uneven spacing, overlapping or occluded content, shifted positions, distorted or tilted images, etc., all fixed to match the other normal elements of the same kind on the slide; keep normal text, images, slide order, colors and the overall layout unchanged; the file must open normally; checked item by item by a deterministic script",
+    "intents": [
+      "make a ppt"
+    ]
+  },
+  "artifact": {
+    "class": "ppt",
+    "target": "registry://target/artifact"
+  },
+  "iterator": {
+    "graph": {
+      "entry": "produce",
+      "nodes": [
+        {
+          "id": "tries",
+          "kind": "store",
+          "backend": "counter"
+        },
+        {
+          "id": "produce",
+          "kind": "agent",
+          "backend": "coding-agent",
+          "role": "按进化目标与本题需求生产制品;有评审意见就照着改",
+          "prompt": {
+            "template": "file:prompts/produce.md"
+          },
+          "inputs": {
+            "goal": "task.goal",
+            "case": "task",
+            "feedback": "judge.reasons"
+          },
+          "next": {
+            "to": "selfCheck"
+          }
+        },
+        {
+          "id": "selfCheck",
+          "kind": "run",
+          "category": "exec",
+          "impl": "registry://run/artifact-selfcheck",
+          "next": {
+            "to": "selfGate"
+          }
+        },
+        {
+          "id": "selfGate",
+          "kind": "check",
+          "on": {
+            "ok": {
+              "to": "judge"
+            },
+            "bad": {
+              "to": "budget"
+            }
+          },
+          "eval": "rule",
+          "rules": [
+            {
+              "when": {
+                "op": "eq",
+                "args": [
+                  {
+                    "var": "selfCheck.ok"
+                  },
+                  {
+                    "lit": true
+                  }
+                ]
+              },
+              "key": "ok"
+            }
+          ],
+          "default": "bad"
+        },
+        {
+          "id": "judge",
+          "kind": "run",
+          "category": "score",
+          "impl": "registry://run/artifact-judge",
+          "next": {
+            "to": "scoreGate"
+          }
+        },
+        {
+          "id": "scoreGate",
+          "kind": "check",
+          "on": {
+            "pass": "done",
+            "fail": {
+              "to": "budget"
+            }
+          },
+          "eval": "rule",
+          "rules": [
+            {
+              "when": {
+                "op": "ge",
+                "args": [
+                  {
+                    "var": "judge.score"
+                  },
+                  {
+                    "var": "iter.threshold"
+                  }
+                ]
+              },
+              "key": "pass"
+            }
+          ],
+          "default": "fail"
+        },
+        {
+          "id": "budget",
+          "kind": "check",
+          "on": {
+            "under": {
+              "to": "produce",
+              "loop": "retry",
+              "limit": 10
+            },
+            "over": {
+              "escalate": "human"
+            }
+          },
+          "writes": [
+            "tries"
+          ],
+          "eval": "limit",
+          "counter": "tries",
+          "max": "iter.retries",
+          "increment": true
+        }
+      ]
+    },
+    "policies": {
+      "resilience": {
+        "impl": "registry://resilience/watchdog-rotate",
+        "quota": {
+          "perModel": 2
+        }
+      }
+    },
+    "config": {
+      "model": "GLM-5.2",
+      "goal": "修复演示文稿(.pptx)里的排版缺陷:文字溢出或超出边框、同排元素不齐、同类元素大小不一、间距不均、内容重叠或被遮挡、位置偏移、图片变形或倾斜等,全部修到位,修复以与同页其它正常的同类元素一致为准;正常的文字、图片、页序、配色与整体版式保持不变;文件能正常打开;由确定性的检查脚本逐项核对",
+      "threshold": 0.6,
+      "retries": 2,
+      "topic": "pptfix"
+    }
+  },
+  "governance": {
+    "profile": "research",
+    "disabled": [
+      "reviewerIsolation",
+      "holdoutSealed",
+      "gapGate",
+      "hardPrereqs",
+      "humanGate"
+    ]
+  },
+  "editable": [
+    "/iterator/config",
+    "/iterator/agents",
+    "/iterator/gates",
+    "/iterator/graph",
+    "/iterator/templates",
+    "/iterator/policies",
+    "file:**"
+  ]
+}

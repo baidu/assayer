@@ -1,0 +1,175 @@
+{
+  "formatVersion": "0.3.0",
+  "meta": {
+    "id": "pptedit-seed",
+    "name": "ppt seed · produce → self-check → judge",
+    "description": "Starting point for any artifact (slides / documents / prompt sets ...): a coding-agent produces the artifact into artifact/ according to the evolution goal and the case requirements; the host self-checks it (exists / can be opened); a frozen judge scores it against goal + rubric; a score ≥ threshold passes, otherwise the artifact is redone with the review comments, and handed to a human once retries are exhausted. Rendered with `evo iter seed init` from artifact / goal before use; the Resumer evolves the prompt, threshold, retries and graph structure.\n\nEvolution goal: Evolution goal: Edit an existing presentation (.pptx) following the edit instructions: apply every requested change (content, text, layout, styles, charts / tables, masters, etc.); keep content, slide order and layout that were not requested to change unchanged; do not rebuild the whole deck or switch the template; the file must open normally; judged per case by the rubric, against the source deck before the edit and a human-edited reference deck",
+    "intents": [
+      "make a ppt"
+    ]
+  },
+  "artifact": {
+    "class": "ppt",
+    "target": "registry://target/artifact"
+  },
+  "iterator": {
+    "graph": {
+      "entry": "produce",
+      "nodes": [
+        {
+          "id": "tries",
+          "kind": "store",
+          "backend": "counter"
+        },
+        {
+          "id": "produce",
+          "kind": "agent",
+          "backend": "coding-agent",
+          "role": "按进化目标与本题需求生产制品;有评审意见就照着改",
+          "prompt": {
+            "template": "file:prompts/produce.md"
+          },
+          "inputs": {
+            "goal": "task.goal",
+            "case": "task",
+            "feedback": "judge.reasons"
+          },
+          "next": {
+            "to": "selfCheck"
+          }
+        },
+        {
+          "id": "selfCheck",
+          "kind": "run",
+          "category": "exec",
+          "impl": "registry://run/artifact-selfcheck",
+          "next": {
+            "to": "selfGate"
+          }
+        },
+        {
+          "id": "selfGate",
+          "kind": "check",
+          "on": {
+            "ok": {
+              "to": "judge"
+            },
+            "bad": {
+              "to": "budget"
+            }
+          },
+          "eval": "rule",
+          "rules": [
+            {
+              "when": {
+                "op": "eq",
+                "args": [
+                  {
+                    "var": "selfCheck.ok"
+                  },
+                  {
+                    "lit": true
+                  }
+                ]
+              },
+              "key": "ok"
+            }
+          ],
+          "default": "bad"
+        },
+        {
+          "id": "judge",
+          "kind": "run",
+          "category": "score",
+          "impl": "registry://run/artifact-judge",
+          "next": {
+            "to": "scoreGate"
+          }
+        },
+        {
+          "id": "scoreGate",
+          "kind": "check",
+          "on": {
+            "pass": "done",
+            "fail": {
+              "to": "budget"
+            }
+          },
+          "eval": "rule",
+          "rules": [
+            {
+              "when": {
+                "op": "ge",
+                "args": [
+                  {
+                    "var": "judge.score"
+                  },
+                  {
+                    "var": "iter.threshold"
+                  }
+                ]
+              },
+              "key": "pass"
+            }
+          ],
+          "default": "fail"
+        },
+        {
+          "id": "budget",
+          "kind": "check",
+          "on": {
+            "under": {
+              "to": "produce",
+              "loop": "retry",
+              "limit": 10
+            },
+            "over": {
+              "escalate": "human"
+            }
+          },
+          "writes": [
+            "tries"
+          ],
+          "eval": "limit",
+          "counter": "tries",
+          "max": "iter.retries",
+          "increment": true
+        }
+      ]
+    },
+    "policies": {
+      "resilience": {
+        "impl": "registry://resilience/watchdog-rotate",
+        "quota": {
+          "perModel": 2
+        }
+      }
+    },
+    "config": {
+      "model": "GLM-5.2",
+      "goal": "按修改指令编辑现有演示文稿(.pptx):指令要求的修改(内容、文字、版式、样式、图表 / 表格、母版等)全部做到,没要求改的内容、页序与版式保持不变;不整份重做、不换模板;文件能正常打开;按逐题 rubric,对照修改前的源文稿与人改好的参考文稿评判",
+      "threshold": 0.6,
+      "retries": 2,
+      "topic": "pptedit"
+    }
+  },
+  "governance": {
+    "profile": "research",
+    "disabled": [
+      "reviewerIsolation",
+      "holdoutSealed",
+      "gapGate",
+      "hardPrereqs",
+      "humanGate"
+    ]
+  },
+  "editable": [
+    "/iterator/config",
+    "/iterator/agents",
+    "/iterator/gates",
+    "/iterator/graph",
+    "/iterator/templates",
+    "/iterator/policies",
+    "file:**"
+  ]
+}

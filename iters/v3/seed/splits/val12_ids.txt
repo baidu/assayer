@@ -1,0 +1,12 @@
+astropy__astropy-12907
+django__django-10097
+django__django-10554
+django__django-10880
+matplotlib__matplotlib-13989
+matplotlib__matplotlib-14623
+pydata__xarray-2905
+pylint-dev__pylint-4551
+pytest-dev__pytest-10051
+scikit-learn__scikit-learn-10297
+sphinx-doc__sphinx-10323
+sympy__sympy-11618

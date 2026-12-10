@@ -1,0 +1,32 @@
+{
+  "name": "deckedit",
+  "kind": "artifact",
+  "title": "Presentation editing (edit an existing .pptx following instructions, strict judge)",
+  "caseIdField": "id",
+  "caseSchema": [
+    {
+      "id": "material",
+      "label": "Source presentation (.pptx) path",
+      "type": "path",
+      "required": true
+    },
+    {
+      "id": "brief",
+      "label": "Edit instructions",
+      "type": "string",
+      "required": true
+    }
+  ],
+  "evaluate": "artifact",
+  "judge": {
+    "kind": "llm",
+    "k": 1
+  },
+  "fitness": {
+    "kind": "score",
+    "misreleasePenalty": 1
+  },
+  "lintWords": [],
+  "seed": "seed.iter.json",
+  "resumerHints": "resumer-topic.md"
+}

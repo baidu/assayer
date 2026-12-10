@@ -1,0 +1,34 @@
+{
+ "formatVersion": "0.3.0",
+ "meta": {
+  "id": "draft-check-fix",
+  "name": "Write → check → rewrite with feedback (hand-written example)",
+  "description": "The smallest hand-written iter: an LLM writes an add(a, b) function, a deterministic checker scores it, and on failure the checker's feedback is taken back for a rewrite, at most 3 rewrites (4 drafts in total); it ends on success and hands over to a human once attempts are exhausted. docs/iter-format.md walks through it.",
+  "intents": ["example", "write code and self-check"]
+ },
+ "artifact": {"class": "code", "target": "registry://target/snippet"},
+ "iterator": {
+  "config": {"maxRewrites": 3},
+  "graph": {
+   "entry": "draft",
+   "nodes": [
+    {"id": "tries", "kind": "store", "backend": "counter"},
+    {"id": "draft", "kind": "agent", "backend": "llm", "role": "按需求写函数;有上一轮检查意见就照着改",
+     "prompt": {"system": "你只输出代码,不解释。", "template": "用 JavaScript 写函数 add(a, b),返回两数之和。\n{{feedback}}"},
+     "inputs": {"feedback": "chk.feedback"},
+     "next": {"to": "chk"}},
+    {"id": "chk", "kind": "run", "category": "score", "impl": "registry://example/check-add@1", "role": "确定性检查:有没有 add、是不是返回 a + b",
+     "inputs": {"code": "draft.raw"},
+     "next": {"to": "pass"}},
+    {"id": "pass", "kind": "check", "eval": "rule",
+     "rules": [{"when": {"op": "eq", "args": [{"var": "chk.pass"}, {"lit": true}]}, "key": "yes"}], "default": "no",
+     "on": {"yes": {"return": {"status": "ok", "set": {"code": "draft.raw"}}}, "no": {"to": "budget"}}},
+    {"id": "budget", "kind": "check", "eval": "limit", "counter": "tries", "max": "iter.maxRewrites", "increment": true,
+     "writes": ["tries"],
+     "on": {"under": {"to": "draft", "loop": "rewrite", "limit": 10}, "over": {"escalate": "human"}}}
+   ]
+  }
+ },
+ "governance": {"profile": "research", "disabled": ["reviewerIsolation", "holdoutSealed", "gapGate", "hardPrereqs", "humanGate"]},
+ "editable": ["/iterator/graph/nodes/1/prompt", "/iterator/config/maxRewrites"]
+}
