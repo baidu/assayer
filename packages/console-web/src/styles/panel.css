@@ -226,7 +226,9 @@
 
 .file-preview pre,
 .diff-view {
-    white-space: pre;
+    /* 面板宽度有限:长行自动折行,不要求横向拖动 */
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
     font-size: var(--fs-xs);
 }
 
@@ -252,7 +254,7 @@
 
 .diff-view > span {
     display: block;
-    width: max-content;
+    width: auto;
     min-width: 100%;
     padding: 0 12px;
 }

@@ -796,6 +796,11 @@
     background: var(--warn-soft);
     color: var(--text);
 }
+/* 对话里的代码块:长行自动折行,不要求横向拖动 */
+.md pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
 /* 正文里的链接:墨黑加下划线 */
 .md a {
     color: var(--text);
