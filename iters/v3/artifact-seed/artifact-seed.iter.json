@@ -1,0 +1,71 @@
+{
+  "formatVersion": "0.3.0",
+  "meta": {
+    "id": "artifact-seed",
+    "name": "Artifact seed · one agent completes the task, then the host evaluates",
+    "description": "Starting point shared by every artifact topic (slides, documents, images, prompt sets): a single coding agent completes the task as described by the evolution goal and the case, and writes the result to artifact/. Self-checks, scoring, retries and blocking are not part of the seed; whether they are needed, and how to build them, is left to evolution.",
+    "intents": [
+      "produce an artifact",
+      "make slides",
+      "make a document",
+      "make an image"
+    ]
+  },
+  "artifact": {
+    "class": "artifact",
+    "target": "registry://target/artifact"
+  },
+  "iterator": {
+    "config": {
+      "model": "GLM-5.2",
+      "goal": "",
+      "topic": "artifact"
+    },
+    "graph": {
+      "entry": "produce",
+      "nodes": [
+        {
+          "id": "produce",
+          "kind": "agent",
+          "backend": "coding-agent",
+          "role": "Complete the task from the evolution goal and the case description; write the artifact to artifact/ in the workspace",
+          "prompt": {
+            "template": "file:prompts/produce.md"
+          },
+          "inputs": {
+            "goal": "task.goal",
+            "case": "task"
+          },
+          "next": "done"
+        }
+      ]
+    },
+    "policies": {
+      "resilience": {
+        "impl": "registry://resilience/watchdog-rotate",
+        "quota": {
+          "perModel": 2
+        }
+      }
+    }
+  },
+  "governance": {
+    "profile": "research",
+    "disabled": [
+      "reviewerIsolation",
+      "holdoutSealed",
+      "gapGate",
+      "hardPrereqs",
+      "humanGate"
+    ]
+  },
+  "editable": [
+    "/iterator/config",
+    "/iterator/agents",
+    "/iterator/gates",
+    "/iterator/graph",
+    "/iterator/templates",
+    "/iterator/policies",
+    "file:**"
+  ]
+}
