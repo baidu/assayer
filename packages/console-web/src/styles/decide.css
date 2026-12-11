@@ -783,6 +783,14 @@
 :root[data-theme='dark'] .chat-msg.human {
     background: var(--surface-dark-soft);
 }
+/* 气泡里悬停才出现的操作按钮(复制等)也要用浅色 */
+.chat-msg.human .msg-act {
+    color: rgb(255 255 255 / 74%);
+}
+.chat-msg.human .msg-act:hover {
+    background: rgb(255 255 255 / 14%);
+    color: var(--on-dark);
+}
 /* 引导消息保留琥珀色底,文字回到正文色 */
 .chat-msg.human.guide {
     background: var(--warn-soft);

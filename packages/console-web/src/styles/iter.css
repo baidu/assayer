@@ -24,7 +24,9 @@
 
 /* 右栏「迭代」页签 */
 .run-panel { display: flex; flex-direction: column; gap: 8px; }
-.run-check { display: block; font-size: var(--fs-md); color: var(--text-2); }
+.run-check { display: flex; align-items: center; gap: 8px; font-size: var(--fs-md); color: var(--text-2); }
+/* 面板里的输入框默认占满整行;这里的复选框要保持原尺寸,并与说明文字排在同一行 */
+.run-check input { flex: none; width: 14px; height: 14px; margin: 0; accent-color: var(--ink); }
 .run-args { width: 100%; padding: 6px 10px; border: 1px solid var(--border-strong); border-radius: var(--r-ctl); background: var(--surface); color: var(--text); font: inherit; }
 .run-actions { display: flex; gap: 6px; }
 .run-btn { flex: 1; padding: 7px; border: 0; border-radius: var(--r-ctl); background: var(--primary); color: var(--text-inv); cursor: pointer; font: inherit; }
