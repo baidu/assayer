@@ -1,0 +1,259 @@
+{
+  "formatVersion": "0.2.0",
+  "meta": {
+    "id": "ppt-evolved",
+    "name": "ppt-evolved · frozen from ppt-seed@gen-2",
+    "description": "Evolved by the evolver from ppt-seed for 2 generations, then frozen; graph: iters/v3/ppt-evolved/ppt-evolved.iter.json. Initialized from the generic artifact seed: produce a presentation-ready .pptx tech talk — clear structure, one point per slide, title and summary slides, no placeholders, page count as requested.",
+    "intents": [
+      "make a ppt",
+      "ppt artifact"
+    ]
+  },
+  "artifact": {
+    "class": "ppt",
+    "target": "registry://target/artifact",
+    "materializer": "registry://materialize/docker-build"
+  },
+  "iterator": {
+    "graph": {
+      "entry": "produce",
+      "nodes": [
+        {
+          "id": "produce",
+          "kind": "claim",
+          "role": "Produce the artifact into artifact/ according to the evolution goal and the case requirements (prompt: prompts/produce.md in the graph directory)",
+          "output": {
+            "contract": "optimization",
+            "claims": []
+          },
+          "next": {
+            "to": "selfCheck"
+          }
+        },
+        {
+          "id": "selfCheck",
+          "kind": "check",
+          "impl": "registry://run/artifact-selfcheck",
+          "on": {
+            "ok": {
+              "to": "judge"
+            },
+            "bad": {
+              "retry": "produce"
+            }
+          }
+        },
+        {
+          "id": "judge",
+          "kind": "check",
+          "impl": "registry://run/artifact-judge",
+          "on": {
+            "pass": "done",
+            "fail": {
+              "retry": "produce"
+            }
+          }
+        }
+      ]
+    },
+    "scheduler": {
+      "loops": [
+        {
+          "id": "retry",
+          "label": "Self-check or judge rejection -> redo",
+          "from": "judge",
+          "to": "produce",
+          "maxIter": 2
+        }
+      ],
+      "retryBudget": 3,
+      "backtrackBudget": 2,
+      "infra": {
+        "no-reply": "registry://infra/same-model-retry",
+        "content-filter": "registry://infra/same-model-retry",
+        "truncated": "registry://infra/same-model-retry",
+        "gateway": "registry://infra/next-model",
+        "docker-ip": "registry://infra/retry-then-stop",
+        "docker-daemon": "registry://infra/retry-then-stop",
+        "docker-cgroup": "registry://infra/retry-then-stop",
+        "host-disk": "registry://infra/stop"
+      }
+    },
+    "contracts": {
+      "dataAnalysis": "registry://contract/data-analysis",
+      "optimization": "registry://contract/optimization",
+      "testReport": "registry://contract/test",
+      "review": "registry://contract/review",
+      "stageA": "registry://contract/modifier-stage",
+      "stageB": "registry://contract/modifier-stage",
+      "stageC": "registry://contract/modifier-stage",
+      "stageD": "registry://contract/modifier-stage",
+      "stageV": "registry://contract/modifier-stage",
+      "stageE": "registry://contract/modifier-stage",
+      "stageF": "registry://contract/modifier-stage"
+    },
+    "observability": {
+      "persist": [
+        "stage-artifacts",
+        "gate-verdicts",
+        "session-events",
+        "evidence-logs"
+      ]
+    },
+    "environment": {
+      "targetKit": "registry://env/target-kit/dockerfile-repo",
+      "codingAgent": "registry://env/coding-agent/cli",
+      "probe": "registry://env/probe-container"
+    }
+  },
+  "optimizer": {
+    "strategy": "registry://optimizer/graph-interp",
+    "selectParent": "single-line",
+    "propose": {
+      "impl": "registry://propose/rework-relay",
+      "inputs": [
+        "verdicts",
+        "trajectory"
+      ],
+      "target": "attributed-component",
+      "readScope": [
+        "visible",
+        "parent-diff"
+      ]
+    },
+    "accept": "absolute-gate",
+    "pool": {
+      "mode": "queue"
+    },
+    "archive": {
+      "shape": "line",
+      "keepRefuted": true,
+      "lineage": true,
+      "frontierByLevel": true
+    },
+    "evalStages": [
+      {
+        "name": "full",
+        "tasks": "train",
+        "size": 1,
+        "materialize": "M4",
+        "promoteIf": "passes-gate",
+        "terminal": true
+      }
+    ]
+  },
+  "fitness": {
+    "score": "registry://fitness/artifact-judge-score",
+    "perInstance": true,
+    "feedback": "registry://fitness/rework-report",
+    "dims": [
+      {
+        "name": "fix-effect",
+        "role": "objective",
+        "source": "deterministic"
+      },
+      {
+        "name": "zero-regress",
+        "role": "constraint",
+        "source": "deterministic"
+      },
+      {
+        "name": "review-veto",
+        "role": "constraint",
+        "source": "judge"
+      },
+      {
+        "name": "review-concerns",
+        "role": "diagnostic",
+        "source": "judge"
+      }
+    ]
+  },
+  "taskSuite": {
+    "train": "registry://suite/ppt-seed",
+    "seed": 0
+  },
+  "budget": {
+    "primaryUnit": "wallClockSec",
+    "caps": {
+      "wallClockSec": 21600,
+      "llmCalls": 400
+    }
+  },
+  "materialization": {
+    "levels": [
+      {
+        "level": "M0",
+        "meaning": "Static: diff / schema / text assertions"
+      },
+      {
+        "level": "M1",
+        "meaning": "Loaded: inject prompt / skill and run one session"
+      },
+      {
+        "level": "M2",
+        "meaning": "Built: rebuild the candidate image with BUILD_NO_CACHE"
+      },
+      {
+        "level": "M3",
+        "meaning": "Running: start a container and smoke-test"
+      },
+      {
+        "level": "M4",
+        "meaning": "Full: reproduce the self-test + repository tests + discrimination self-test"
+      }
+    ],
+    "route": "registry://materialize/route-code",
+    "acceptMin": "M4"
+  },
+  "evaluator": {
+    "ref": "registry://eval/repo-test-repro",
+    "kind": "mixed",
+    "frozen": true
+  },
+  "governance": {
+    "profile": "product",
+    "reviewerIsolation": true,
+    "holdoutSealed": true,
+    "gapGate": {
+      "max": 0
+    },
+    "hardPrereqs": [
+      "selfCheck",
+      "judge"
+    ],
+    "humanGate": "on-merge"
+  },
+  "editable": [
+    "/iterator/graph/nodes/0/models",
+    "/iterator/scheduler/retryBudget",
+    "/iterator/scheduler/backtrackBudget",
+    "/iterator/scheduler/loops/*/maxIter",
+    "/budget/caps"
+  ],
+  "inputs": [
+    {
+      "id": "brief",
+      "label": "Brief / outline",
+      "kind": "text",
+      "flag": "--brief",
+      "detect": "Take it from the user's request"
+    },
+    {
+      "id": "material",
+      "label": "Reference material path (optional)",
+      "kind": "path",
+      "required": false,
+      "flag": "--material",
+      "detect": "An absolute path on this machine; leave it empty when there is none"
+    }
+  ],
+  "console": {
+    "panels": [
+      "run",
+      "progress",
+      "files",
+      "diff"
+    ]
+  }
+}
