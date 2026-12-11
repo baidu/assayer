@@ -76,7 +76,7 @@ body.is-resizing {
 }
 
 .side-brand {
-    font-weight: 600;
+    font-weight: 500;
     font-size: var(--fs-base);
     letter-spacing: -0.01em;
     color: var(--text);
@@ -451,7 +451,7 @@ li:has(> .side-sessions) > .side-issue.on:hover {
 
 .repo-sec-head h3 {
     font-size: var(--fs-md);
-    font-weight: 600;
+    font-weight: 500;
 }
 
 .choice-cards {
@@ -485,7 +485,7 @@ li:has(> .side-sessions) > .side-issue.on:hover {
 
 .choice-card b {
     font-size: var(--fs-md);
-    font-weight: 600;
+    font-weight: 500;
 }
 
 /* :has 不支持时退到 focus-within */
@@ -877,7 +877,7 @@ li:has(> .side-sessions) > .side-issue.on:hover {
 .upload-note { color: var(--text-2); }
 .upload-row.ok .upload-note { color: var(--ok, var(--text-2)); }
 .upload-row.err .upload-note { color: var(--bad); }
-.upload-over { position: absolute; inset: 0; display: grid; place-items: center; border: 2px dashed var(--accent); border-radius: var(--r-md, 8px); background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--accent); font-weight: 600; pointer-events: none; }
+.upload-over { position: absolute; inset: 0; display: grid; place-items: center; border: 2px dashed var(--accent); border-radius: var(--r-md, 8px); background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--accent); font-weight: 500; pointer-events: none; }
 
 /* 左栏:搜索 / 分组 / 行操作 / 重命名 / 收起(console-polish 3.6) */
 .side-search { display: flex; align-items: center; gap: 6px; margin: 0 8px 6px; padding: 4px 8px; border: 1px solid var(--border-soft, var(--surface-3)); border-radius: var(--r-ctl, var(--r-sm)); color: var(--text-2); }
@@ -921,3 +921,80 @@ li:has(> .side-sessions) > .side-issue.on:hover {
 .run-adv { font-size: var(--fs-sm); }
 .run-adv > summary { cursor: pointer; color: var(--text-2); }
 .run-adv[open] { display: grid; gap: 6px; }
+
+/* ── 设计语言刷新:左侧导航是深色带 ──
+ * 导航栏内部重定义文字与边框变量,里面现有的规则不用逐条改。 */
+.ws-side {
+    --text: var(--on-dark);
+    --text-2: #e4e4ee;
+    --text-3: #bdbbff;
+    --border: rgb(255 255 255 / 12%);
+    --border-strong: rgb(255 255 255 / 26%);
+    --border-soft: rgb(255 255 255 / 8%);
+    --row-hover: rgb(255 255 255 / 7%);
+    --row-on: rgb(255 255 255 / 13%);
+    --surface: var(--surface-dark-soft);
+    --surface-2: var(--surface-dark-soft);
+    --surface-3: var(--surface-dark-soft);
+    --mut: #bdbbff;
+    --mut-soft: rgb(255 255 255 / 12%);
+    --primary: #fff;
+    --primary-hover: #e4e4ee;
+    --text-inv: #000;
+    background: var(--canvas-dark);
+    color: var(--on-dark);
+    border-right: 0;
+}
+/* 选中项:左侧浅色竖条 */
+.side-prow.on,
+.side-issue.on,
+.side-sess.on {
+    box-shadow: inset 2px 0 0 var(--on-dark);
+}
+/* 深色主题下导航栏与内容区同为深色,用一条细线分界 */
+:root[data-theme='dark'] .ws-side {
+    border-right: 1px solid rgb(255 255 255 / 12%);
+}
+/* 分组标题:大写等宽标签 */
+.side-group,
+.side-fold > summary,
+.side-ititle {
+    font-family: var(--mono);
+    font-size: var(--fs-xs);
+    font-weight: 500;
+    letter-spacing: var(--track-mono);
+    text-transform: uppercase;
+}
+.side-group,
+.side-fold > summary {
+    color: #bdbbff;
+}
+/* 首页:标题上方一条三色渐变带,底部一个极浅的品牌字样 */
+.ws-home::before {
+    content: '';
+    width: min(420px, 80%);
+    height: 8px;
+    background: var(--brand-ribbon);
+    border-radius: var(--r-sm);
+}
+.ws-home h1 {
+    font-weight: 500;
+    letter-spacing: var(--track-tight);
+}
+.ws-home::after {
+    content: 'assayer';
+    margin-top: 28px;
+    font-size: 96px;
+    font-weight: 500;
+    line-height: 1;
+    letter-spacing: -0.04em;
+    color: var(--wordmark);
+    user-select: none;
+}
+.loop-strip,
+.iv-progress,
+.iter-strip,
+.run-card,
+.dir-pick {
+    box-shadow: none;
+}

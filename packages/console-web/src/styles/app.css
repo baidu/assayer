@@ -47,7 +47,7 @@ h2,
 h3,
 h4 {
     margin: 0;
-    font-weight: 600;
+    font-weight: 500;
     letter-spacing: 0;
 }
 
@@ -68,6 +68,7 @@ pre {
     line-height: 1.55;
     overflow: auto;
     background: var(--log-bg);
+    color: var(--log-text);
     border-radius: var(--r-sm);
 }
 
@@ -148,8 +149,11 @@ details[open] > .sum > .chev {
     height: 32px;
     padding: 0 14px;
     font: inherit;
-    font-size: var(--fs-md);
+    font-family: var(--mono);
+    font-size: var(--fs-sm);
     font-weight: 500;
+    letter-spacing: var(--track-mono);
+    text-transform: uppercase;
     color: var(--text-inv);
     background: var(--primary);
     border: 1px solid var(--primary);
@@ -187,7 +191,7 @@ details[open] > .sum > .chev {
 
 .btn.ghost {
     color: var(--text);
-    background: transparent;
+    background: var(--surface);
     border-color: var(--border-strong);
 }
 
@@ -347,7 +351,7 @@ textarea.big {
     font-size: var(--fs-sm);
     font-weight: 500;
     white-space: nowrap;
-    border-radius: 999px;
+    border-radius: var(--r-sm);
     color: var(--mut);
     background: var(--mut-soft);
     transition:
@@ -580,6 +584,7 @@ textarea.big {
     word-break: break-all;
     color: var(--text-2);
     background: var(--log-bg);
+    color: var(--log-text);
     border-radius: var(--r-sm);
 }
 
@@ -605,3 +610,27 @@ textarea.big {
 .skel-line { display: block; height: 10px; border-radius: 5px; background: linear-gradient(90deg, var(--surface-3) 0%, var(--surface-2, var(--surface-3)) 50%, var(--surface-3) 100%); background-size: 200% 100%; animation: skel-move 1.4s ease-in-out infinite; }
 @keyframes skel-move { from { background-position: 100% 0; } to { background-position: -100% 0; } }
 @media (prefers-reduced-motion: reduce) { .skel-line { animation: none; } }
+
+/* ── 设计语言刷新 ──
+ * 标签与表头用大写等宽字;分段控件的选中项是黑色;层级靠细边框,不靠阴影。 */
+.pill {
+    font-family: var(--mono);
+    font-size: var(--fs-xs);
+    letter-spacing: var(--track-mono);
+    text-transform: uppercase;
+}
+.seg-thumb {
+    background: var(--primary);
+    box-shadow: none;
+}
+.seg button.on {
+    color: var(--text-inv);
+}
+:root[data-theme='dark'] .seg-thumb {
+    background: var(--primary);
+}
+.alert,
+.empty,
+.kv {
+    box-shadow: none;
+}

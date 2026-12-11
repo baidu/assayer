@@ -218,7 +218,7 @@
 .choice-q {
     margin-bottom: 8px;
     font-size: var(--fs-md);
-    font-weight: 600;
+    font-weight: 500;
 }
 
 .choice-opts {
@@ -706,7 +706,7 @@
 .md :not(pre) > code { font-family: var(--mono, ui-monospace, monospace); font-size: .92em; padding: 1px 5px; border-radius: var(--r-sm); background: var(--surface-3); }
 .md table { border-collapse: collapse; display: block; overflow-x: auto; max-width: 100%; }
 .md th, .md td { border: 1px solid var(--border, var(--surface-3)); padding: 4px 8px; text-align: left; }
-.md th { background: var(--surface-2, var(--surface-3)); font-weight: 600; }
+.md th { background: var(--surface-2, var(--surface-3)); font-weight: 500; }
 .md-code { border: 1px solid var(--border, var(--surface-3)); border-radius: var(--r-sm); overflow: hidden; }
 .md-code-head { display: flex; align-items: center; justify-content: space-between; padding: 3px 8px; font-size: var(--fs-xs); color: var(--text-2); background: var(--surface-2, var(--surface-3)); }
 .md-copy { border: 0; background: transparent; color: var(--text-2); cursor: pointer; font-size: var(--fs-xs); padding: 1px 4px; border-radius: var(--r-sm); }
@@ -744,7 +744,7 @@
 .run-card-thumb { flex: none; padding: 0; border: 0; background: none; cursor: pointer; border-radius: 6px; overflow: hidden; }
 .run-card-thumb img { display: block; width: 96px; height: 64px; object-fit: cover; }
 .run-card-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.run-card-title { font-weight: 600; color: var(--text); }
+.run-card-title { font-weight: 500; color: var(--text); }
 .run-card.start .run-card-title { font-weight: 500; color: var(--text-2); }
 .run-card-facts { color: var(--text-2); font-size: var(--fs-xs); }
 .run-card-reason { color: var(--bad); font-size: var(--fs-xs); overflow: hidden; text-overflow: ellipsis; }
@@ -763,3 +763,51 @@
 
 /* 长对话只画最近几十轮:顶部「显示更早的 N 轮」 */
 .chat-more { display: block; margin: 4px auto 12px; font-size: var(--fs-sm); }
+
+/* ── 设计语言刷新:对话区 ── */
+/* 用户消息:深色底、白色文字 */
+.chat-msg.human {
+    background: var(--canvas-dark);
+    color: var(--on-dark);
+    border-radius: var(--r-md) var(--r-md) var(--r-sm);
+}
+.chat-msg.human a {
+    color: var(--on-dark);
+}
+.chat-msg.human code,
+.chat-msg.human pre {
+    background: rgb(255 255 255 / 14%);
+    color: var(--on-dark);
+}
+/* 深色主题下气泡换成稍亮的底色,否则与画布同色而不可见 */
+:root[data-theme='dark'] .chat-msg.human {
+    background: var(--surface-dark-soft);
+}
+/* 引导消息保留琥珀色底,文字回到正文色 */
+.chat-msg.human.guide {
+    background: var(--warn-soft);
+    color: var(--text);
+}
+/* 正文里的链接:墨黑加下划线 */
+.md a {
+    color: var(--text);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+.md a:hover {
+    color: var(--text-2);
+}
+/* 输入区:细边框,聚焦时边框变黑,不用阴影 */
+.chat-input {
+    border-color: var(--border-strong);
+    box-shadow: none;
+}
+.chat-input:focus-within {
+    border-color: var(--ink);
+    box-shadow: none;
+}
+.run-card,
+.tool-block,
+.decide-card {
+    box-shadow: none;
+}

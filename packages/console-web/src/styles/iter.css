@@ -43,7 +43,7 @@
 
 /* SVG 图 */
 .wf-svg { display: block; }
-.wf-node-id { font-size: 12px; font-weight: 600; fill: var(--text); }
+.wf-node-id { font-size: 12px; font-weight: 500; fill: var(--text); }
 .wf-node-sub { font-size: 11px; fill: var(--text-3); }
 .wf-edge-label { font-size: 11px; fill: var(--bad); }
 
@@ -59,7 +59,7 @@
 .evo-table tbody tr.sel { background: var(--surface-2); }
 .evo-table tbody tr.dim { opacity: 0.6; }
 .evo-in { color: var(--text-3); }
-.evo-out { color: var(--ok-fill); font-weight: 600; }
+.evo-out { color: var(--ok-fill); font-weight: 500; }
 .evo-final { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: var(--fs-md); }
 .evo-test { padding: 1px 8px; border-radius: 999px; background: var(--accent-weak, #eef2ff); color: var(--accent, #4338ca); font-size: var(--fs-sm); }
 .evo-current, .evo-detail-h { border: 1px solid var(--border); border-radius: var(--r); padding: 8px 10px; font-size: var(--fs-md); display: flex; flex-direction: column; gap: 6px; }
@@ -81,20 +81,20 @@
 .evo-fold-text { font-size: 11px; fill: var(--text-3); }
 .evo-node.removed rect { fill: var(--surface-2); }
 .evo-state { font-size: 10px; fill: var(--text-3); font-weight: 500; }
-.evo-node.changed .evo-state { fill: #6366f1; }
-.evo-node.added .evo-state { fill: #10b981; }
+.evo-node.changed .evo-state { fill: var(--text); }
+.evo-node.added .evo-state { fill: var(--ok-fill); }
 
 /* 进化配置页:分组 / 对话回填标记 / 读图能力 / 预算 / 确认 */
 .run-groups { display: flex; flex-direction: column; gap: 10px; }
 .run-group { border: 1px solid var(--border); border-radius: var(--r); padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
-.run-group-h { display: flex; align-items: center; gap: 10px; font-size: var(--fs-sm); font-weight: 600; color: var(--text-2); }
+.run-group-h { display: flex; align-items: center; gap: 10px; font-size: var(--fs-sm); font-weight: 500; color: var(--text-2); }
 .run-group-h .link-btn { margin-left: auto; }
 .run-filled { margin-left: 6px; padding: 0 6px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: 11px; font-weight: 500; }
 .run-vision { margin-left: 6px; padding: 0 6px; border-radius: 999px; font-size: 11px; background: var(--bg-3, #e2e8f0); color: var(--text-2); }
 .run-vision.v-vision { background: var(--ok-soft); color: var(--ok); }
 .run-vision.v-text, .run-vision.v-unavailable { background: var(--bad-soft); color: var(--bad); }
 .run-budget { margin-left: auto; font-weight: 500; color: var(--text-2); font-size: var(--fs-sm); }
-.run-budget.over { color: var(--bad); font-weight: 600; }
+.run-budget.over { color: var(--bad); font-weight: 500; }
 .run-confirm { color: var(--bad); }
 
 /* 字段名旁的「?」:悬停看完整说明 */
@@ -158,16 +158,44 @@
 .evo-why { font-size: var(--fs-md); padding: 6px 10px; border-left: 3px solid var(--accent, #4338ca); background: var(--surface-2); border-radius: 4px; }
 .evo-compare tbody tr { cursor: default; }
 .evo-compare tbody tr:hover { background: transparent; }
-.evo-good { color: #059669; }
-.evo-bad { color: #dc2626; }
-.evo-case-card { border: 1px solid var(--border-soft); border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
+.evo-good { color: var(--ok); }
+.evo-bad { color: var(--bad); }
+.evo-case-card { border: 1px solid var(--border); border-radius: var(--r-md); padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
 .evo-case-h { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .evo-reasons ul { margin: 4px 0 0; }
 .evo-lineage { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; }
 .evo-lineage summary { cursor: pointer; }
 .evo-allfiles > summary { cursor: pointer; padding: 4px 0; }
-.evo-html { width: 100%; height: 70vh; border: 1px solid var(--border-soft); border-radius: 6px; background: #fff; }
+.evo-html { width: 100%; height: 70vh; border: 1px solid var(--border); border-radius: var(--r-sm); background: #fff; }
 .thumb-file { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 96px; background: var(--surface-2); border: 1px solid var(--border-soft); cursor: pointer; }
-.thumb-file-ext { font-weight: 600; color: var(--text-3); font-size: var(--fs-md); }
+.thumb-file-ext { font-weight: 500; color: var(--text-3); font-size: var(--fs-md); }
 /* 条带占位:和收起的条带同高(头部一行),内容是一条骨架线 */
 .iter-strip-ph .iter-strip-head { min-height: 44px; box-sizing: border-box; }
+
+/* ── 设计语言刷新:运行面板与进化视图 ── */
+/* 表头:大写等宽字、浅灰底 */
+.evo-table th {
+    font-family: var(--mono);
+    font-size: var(--fs-xs);
+    font-weight: 500;
+    letter-spacing: var(--track-mono);
+    text-transform: uppercase;
+    color: var(--text-2);
+    background: var(--line);
+}
+.evo-why {
+    border-left: 3px solid var(--ink);
+}
+.run-filled,
+.run-vision {
+    border-radius: var(--r-sm);
+}
+.run-panel .run-btn:not(.ghost) {
+    font-family: var(--mono);
+    font-size: var(--fs-sm);
+    font-weight: 500;
+    letter-spacing: var(--track-mono);
+    text-transform: uppercase;
+    border-radius: var(--r-ctl);
+    box-shadow: none;
+}

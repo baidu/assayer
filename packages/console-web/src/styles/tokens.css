@@ -1,34 +1,54 @@
 /* Assayer 控制台 · 设计令牌
- * 中性灰阶 + 低饱和语义色,接近 Codex 的克制风格。默认明亮,data-theme="dark" 切暗色。
+ * 两种表面:近黑色带(左侧导航)与白色画布;黑色主按钮;大写等宽字做标签;4px 圆角;细边框,不用阴影。
+ * 唯一的装饰是橙 → 品红 → 浅紫的三色渐变,只用在大面积的地方。
  * 颜色/圆角/字号/动效只在这里定义,组件里一律引用变量。
- * 文字色都按 WCAG 4.5:1 校过:--text-3 在 --bg / --side-bg 上 ≥ 4.6。
+ * 正文与次级文字在白色画布上的对比度都按 WCAG 4.5:1 校过;规范里的 #959494 只用于装饰性的说明文字。
  */
 
 :root,
 :root[data-theme='light'] {
-    --bg: #fff;
-    --side-bg: #f7f7f8;
-    --surface: #fff;
-    --surface-2: #f5f5f7;
-    --surface-3: #ececef;
+    /* 规范的原始色值 */
+    --canvas-dark: #010120;
+    --surface-dark-soft: #313641;
+    --on-dark: #fff;
+    --ink: #000;
+    --body: #959494;
+    --line: #ebebeb;
+    --accent-mint: #c8f6f9;
+    --accent-orange: #fc4c02;
+    --accent-magenta: #ef2cc1;
+    --accent-periwinkle: #bdbbff;
+    --brand-ribbon: linear-gradient(90deg, var(--accent-orange), var(--accent-magenta), var(--accent-periwinkle));
+    --wordmark: #f4f4f4;
 
-    /* 列表行:悬停 < 选中,两档都用透明黑叠在底色上,左右栏通用 */
+    --bg: #fff;
+    --side-bg: #fff;
+    --surface: #fff;
+    --surface-1: transparent;
+    --surface-2: #f7f7f8;
+    --surface-3: var(--line);
+    --bg-3: var(--line);
+
+    /* 列表行:悬停 < 选中,两档都用透明黑叠在底色上 */
     --row-hover: rgb(0 0 0 / 4%);
-    --row-on: rgb(0 0 0 / 7%);
-    --border: #e5e5e7;
-    --border-strong: #d2d2d7;
-    --border-soft: #efeff1;
-    --text: #1d1d1f;
-    --text-2: #48484d;
-    --text-3: #6e6e73;
+    --row-on: rgb(0 0 0 / 8%);
+    --border: var(--line);
+    --border-strong: #d6d6d6;
+    --border-soft: #f2f2f2;
+    --text: var(--ink);
+    --text-2: #3d3d3d;
+    --text-3: #666;
     --text-inv: #fff;
 
-    /* 主按钮用文字色(黑底白字),链接/引用用克制的蓝 */
-    --primary: #1d1d1f;
-    --primary-hover: #3a3a3e;
-    --accent: #2563eb;
-    --accent-soft: rgb(37 99 235 / 8%);
-    --accent-line: rgb(37 99 235 / 30%);
+    /* 主按钮是黑色;链接与选中态也用墨黑,不用彩色 */
+    --primary: var(--ink);
+    --primary-hover: #26263a;
+    --accent: var(--ink);
+    --accent-soft: rgb(0 0 0 / 6%);
+    --accent-weak: rgb(0 0 0 / 5%);
+    --accent-line: rgb(0 0 0 / 45%);
+
+    /* 状态色:通过 / 需人工处理 / 失败 / 运行中 / 未开始。规范没有定义这一类,沿用现有取值 */
     --ok: #15803d;
     --ok-fill: #16a34a;
     --ok-soft: rgb(22 163 74 / 8%);
@@ -39,17 +59,22 @@
     --bad-soft: rgb(220 38 38 / 8%);
     --info: #2563eb;
     --info-soft: rgb(37 99 235 / 8%);
-    --mut: #6e6e73;
-    --mut-soft: rgb(110 110 115 / 10%);
-    --shadow-sm: 0 0.5px 1px rgb(0 0 0 / 5%), 0 1px 3px rgb(0 0 0 / 4%);
-    --shadow-lift: 0 2px 6px rgb(0 0 0 / 5%), 0 12px 32px rgb(0 0 0 / 8%);
-    --hairline: 0 0 0 0.5px rgb(0 0 0 / 8%);
-    --focus: #2563eb;
-    --ring: 0 0 0 3px rgb(37 99 235 / 32%);
-    --scrim: rgb(0 0 0 / 16%);
-    --log-bg: #f5f5f7;
-    --mono: ui-monospace, sfmono-regular, 'SF Mono', menlo, consolas, 'Liberation Mono', monospace;
+    --mut: #666;
+    --mut-soft: rgb(0 0 0 / 6%);
+
+    /* 层级靠表面对比和细边框;阴影只给浮层 */
+    --shadow-sm: none;
+    --shadow-lift: 0 4px 10px rgb(1 1 32 / 10%);
+    --hairline: none;
+    --focus: var(--accent-periwinkle);
+    --ring: 0 0 0 3px var(--accent-periwinkle);
+    --scrim: rgb(1 1 32 / 40%);
+    --log-bg: var(--canvas-dark);
+    --log-text: var(--on-dark);
+
+    --mono: 'JetBrains Mono', ui-monospace, sfmono-regular, 'SF Mono', menlo, consolas, 'Liberation Mono', monospace;
     --sans:
+        'Inter',
         -apple-system,
         blinkmacsystemfont,
         'SF Pro Text',
@@ -57,10 +82,11 @@
         roboto,
         'PingFang SC',
         'Microsoft YaHei',
+        'Noto Sans CJK SC',
         arial,
         sans-serif;
 
-    /* 字号 7 档,字重只用 400 / 500 / 600 */
+    /* 字号 7 档(保持工具界面的密度);字重只用 400 / 500;无衬线体字距略收紧,等宽标签字距略放宽 */
     --fs-xs: 11px;
     --fs-sm: 12px;
     --fs-md: 13px;
@@ -68,17 +94,22 @@
     --fs-lg: 17px;
     --fs-xl: 22px;
     --fs-2xl: 28px;
+    --track-tight: -0.02em;
+    --track-body: -0.01em;
+    --track-mono: 0.04em;
 
     /* 形状即语义:
-     *   圆角矩形 = 会执行操作的控件(按钮、图标按钮、分段控件、输入框),外层 --r-ctl,分段里的滑块 --r-ctl-in;
-     *   蓝字 = 跳转 / 查看 / 打开,不改变任何状态;
-     *   胶囊 = 只读状态标签与浮出提示;正圆 = 发送 / 停止。
-     * 容器圆角 3 档:列表行与代码块 / 卡片 / 大容器。 */
-    --r-ctl: 8px;
-    --r-ctl-in: 6px;
-    --r-sm: 6px;
-    --r: 10px;
-    --r-lg: 14px;
+     *   4px 圆角矩形 = 控件(按钮、图标按钮、分段控件、输入框)与卡片、列表行;
+     *   8px 圆角 = 大容器(对话输入区、目录选择器、大卡片);
+     *   正圆只用于发送 / 停止这类悬浮的圆形图标按钮;
+     *   大写等宽字 = 标签、按钮文字、表头。 */
+    --r-ctl: 4px;
+    --r-ctl-in: 4px;
+    --r-sm: 4px;
+    --r: 4px;
+    --r-md: 8px;
+    --r-lg: 8px;
+    --r-full: 9999px;
 
     /* 动效:工具界面要短;sheet 类大块位移用接近 iOS 的弹性减速 */
     --ease: cubic-bezier(0.22, 1, 0.36, 1);
@@ -91,25 +122,30 @@
 }
 
 :root[data-theme='dark'] {
-    --bg: #1a1a1a;
-    --side-bg: #141414;
-    --surface: #212121;
-    --surface-2: #262626;
-    --surface-3: #2e2e2e;
-    --row-hover: rgb(255 255 255 / 5%);
-    --row-on: rgb(255 255 255 / 8%);
-    --border: #2f2f2f;
-    --border-strong: #3d3d3d;
-    --border-soft: #272727;
-    --text: #ececec;
-    --text-2: #b4b4b4;
-    --text-3: #9a9a9a;
-    --text-inv: #0d0d0d;
-    --primary: #ececec;
-    --primary-hover: #d0d0d0;
-    --accent: #7aa7ff;
-    --accent-soft: rgb(122 167 255 / 12%);
-    --accent-line: rgb(122 167 255 / 35%);
+    --bg: var(--canvas-dark);
+    --side-bg: var(--canvas-dark);
+    --surface: #0d0d26;
+    --surface-2: #26263a;
+    --surface-3: var(--surface-dark-soft);
+
+    --row-hover: rgb(255 255 255 / 6%);
+    --row-on: rgb(255 255 255 / 12%);
+    --border: rgb(255 255 255 / 14%);
+    --border-strong: rgb(255 255 255 / 26%);
+    --border-soft: rgb(255 255 255 / 8%);
+    --text: #fff;
+    --text-2: #d9d9e6;
+    --text-3: #a9a9c2;
+    --text-inv: #000;
+
+    /* 深色下主按钮反转为白底黑字 */
+    --primary: #fff;
+    --primary-hover: #e2e2ea;
+    --accent: #fff;
+    --accent-soft: rgb(255 255 255 / 10%);
+    --accent-weak: rgb(255 255 255 / 8%);
+    --accent-line: rgb(255 255 255 / 45%);
+
     --ok: #4ade80;
     --ok-fill: #22c55e;
     --ok-soft: rgb(74 222 128 / 12%);
@@ -120,14 +156,19 @@
     --bad-soft: rgb(248 113 113 / 12%);
     --info: #7aa7ff;
     --info-soft: rgb(122 167 255 / 12%);
-    --mut: #9a9a9a;
-    --mut-soft: rgb(154 154 154 / 15%);
-    --shadow-sm: 0 0.5px 1px rgb(0 0 0 / 30%), 0 1px 3px rgb(0 0 0 / 25%);
-    --shadow-lift: 0 2px 6px rgb(0 0 0 / 30%), 0 12px 32px rgb(0 0 0 / 45%);
-    --hairline: 0 0 0 0.5px rgb(255 255 255 / 8%);
-    --focus: #7aa7ff;
-    --ring: 0 0 0 3px rgb(122 167 255 / 45%);
-    --scrim: rgb(0 0 0 / 40%);
-    --log-bg: #141414;
+    --mut: #a9a9c2;
+    --mut-soft: rgb(255 255 255 / 10%);
+
+    --shadow-sm: none;
+    --shadow-lift: 0 4px 10px rgb(0 0 0 / 45%);
+    --hairline: none;
+    --focus: var(--accent-periwinkle);
+    --ring: 0 0 0 3px var(--accent-periwinkle);
+    --scrim: rgb(0 0 0 / 55%);
+    --log-bg: #000010;
+    --log-text: #fff;
+    --line: #26263a;
+    --bg-3: #26263a;
+    --wordmark: #14142c;
     color-scheme: dark;
 }

@@ -11,6 +11,8 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@fontsource/inter": "5.3.1",
+    "@fontsource/jetbrains-mono": "5.3.1",
     "dompurify": "3.5.1",
     "marked": "18.4.0",
     "react": "18.3.1",

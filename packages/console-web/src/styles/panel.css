@@ -65,7 +65,7 @@
 .panel-h {
     margin: 10px 0 -4px;
     font-size: var(--fs-sm);
-    font-weight: 600;
+    font-weight: 500;
     color: var(--text-2);
 }
 
@@ -679,3 +679,36 @@
 .dir-row span:first-child { font-weight: 500; }
 .dir-loading { opacity: 0.6; transition: opacity var(--t-2) var(--ease); }
 .file-more { margin: 8px 0; }
+
+/* ── 设计语言刷新:右侧面板 ── */
+/* 分区标题:大写等宽标签 */
+.panel-h {
+    font-family: var(--mono);
+    font-size: var(--fs-xs);
+    font-weight: 500;
+    letter-spacing: var(--track-mono);
+    text-transform: uppercase;
+}
+.tree,
+.file-preview,
+.diff-view,
+.row-list {
+    border-radius: var(--r-sm);
+    box-shadow: none;
+}
+/* 面板顶层标签页:选中项为墨黑文字加底部黑色细线(深色主题下为白色) */
+.panel-head > .seg {
+    background: transparent;
+}
+.panel-head > .seg .seg-thumb,
+:root[data-theme='dark'] .panel-head > .seg .seg-thumb {
+    background: transparent;
+    box-shadow: inset 0 -2px 0 var(--ink);
+    border-radius: 0;
+}
+:root[data-theme='dark'] .panel-head > .seg .seg-thumb {
+    box-shadow: inset 0 -2px 0 var(--primary);
+}
+.panel-head > .seg button.on {
+    color: var(--text);
+}
