@@ -36,7 +36,7 @@
 .run-badge { display: inline-block; font-size: var(--fs-xs); padding: 1px 8px; border-radius: 999px; background: var(--surface-3); margin-right: 6px; }
 .run-ung { background: var(--bad-soft); color: var(--bad); }
 .run-exit { font-size: var(--fs-xs); color: var(--text-3); }
-.run-detail, .run-plan, .run-log { background: var(--log-bg); color: var(--text); padding: 8px; border-radius: var(--r-sm); font: var(--fs-xs) var(--mono); white-space: pre-wrap; margin: 6px 0 0; }
+.run-detail, .run-plan, .run-log { background: var(--log-bg); color: var(--log-text); padding: 8px; border-radius: var(--r-sm); font: var(--fs-xs) var(--mono); white-space: pre-wrap; margin: 6px 0 0; }
 .run-log { max-height: 280px; overflow: auto; }
 .run-ln-err { color: var(--bad); }
 .run-files { margin-top: 4px; }

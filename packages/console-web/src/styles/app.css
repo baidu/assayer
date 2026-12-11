@@ -623,7 +623,8 @@ textarea.big {
     background: var(--primary);
     box-shadow: none;
 }
-.seg button.on {
+.seg button.on,
+.seg button.on:hover:not(:disabled) {
     color: var(--text-inv);
 }
 :root[data-theme='dark'] .seg-thumb {
