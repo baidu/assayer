@@ -1,4 +1,5 @@
 import type { Iter, IterGraph, IterNode, IterRoute } from '../schemas/iter.js';
+import type { V3Graph, V3Route } from './v3/schema.js';
 
 // 可视化数据契约:把 .iter 的图摊成节点 + 边,回边标 loop,供控制台画回流箭头。
 
@@ -109,6 +110,35 @@ export function iterLoopSteps(iter: Iter): IterStep[] {
     { id: '∎result', label: 'emit best', note: 'loop within budget' },
   ];
   return steps;
+}
+
+// ── 0.3 图(运行时真正执行的图)的步骤条与流程图 ──
+// 包装文件里的 iterator.graph 是手写的概要,节点数与执行的图不同。控制台的步骤条在运行前读包装、运行中读
+// steps.jsonl,两边不一致会让步骤条在启动时跳变。由 graph-interp 执行的 iter 用下面两个函数,与运行时的节点清单保持一致。
+
+const V3_STEP_KIND: Record<string, string> = { agent: 'agent', run: 'Run', check: 'Check', subgraph: 'Subgraph' };
+
+/** 顶层步骤,顺序与 steps.jsonl 的 graph 行一致(store 是数据节点,不算步骤;子图算一步)。 */
+export function v3LoopSteps(g: V3Graph): IterStep[] {
+  return g.nodes.filter((n) => n.kind !== 'store').map((n) => ({ id: n.id, label: n.id, note: V3_STEP_KIND[n.kind] ?? n.kind }));
+}
+
+/** 顶层节点与它们之间的控制流边;store 节点照列(没有出边),子图不展开。 */
+export function v3GraphView(g: V3Graph): GraphView {
+  const nodes: GraphViewNode[] = g.nodes.map((n) => ({ id: n.id, kind: n.kind === 'subgraph' ? 'run' : n.kind, role: n.kind === 'subgraph' ? 'subgraph' : '', parent: null }));
+  const edges: GraphViewEdge[] = [];
+  const edge = (from: string, label: string, r: V3Route | undefined): void => {
+    if (!r) return;
+    if (r === 'done') edges.push({ from, to: '∎done', kind: 'done', label });
+    else if (r === 'return' || (typeof r === 'object' && 'return' in r)) edges.push({ from, to: '↩parent', kind: 'return', label });
+    else if (typeof r === 'object' && 'escalate' in r) edges.push({ from, to: `⚑${r.escalate}`, kind: 'escalate', label });
+    else if (typeof r === 'object' && 'to' in r) edges.push({ from, to: r.to, kind: 'to', label, ...(r.loop ? { loop: r.loop } : {}) });
+  };
+  for (const n of g.nodes) {
+    if (n.kind === 'check') for (const [verdict, r] of Object.entries(n.on)) edge(n.id, verdict, r);
+    else if (n.kind !== 'store') { edge(n.id, 'next', n.next); if (n.kind === 'subgraph') edge(n.id, 'onExhausted', n.onExhausted); }
+  }
+  return { nodes, edges };
 }
 
 // ── 控制台右栏面板:iter 声明想展示哪些面板,不声明按 artifact.class 兜底 ──

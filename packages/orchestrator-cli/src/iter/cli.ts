@@ -1,8 +1,23 @@
-import { toGraphView, iterLoopSteps, loadIterFile, resolveIterStrategy, consolePanels } from '@assayer/shared';
+import { toGraphView, iterLoopSteps, loadIterFile, resolveIterStrategy, consolePanels, v3LoopSteps, v3GraphView, iterV3 } from '@assayer/shared';
 import { resolve } from 'node:path';
+import { readFileSync } from 'node:fs';
 import { registerBuiltinStrategies } from './strategies/index.js';
-import { listIters, suggestIters, iterPathOf } from './select.js';
+import { listIters, suggestIters, iterPathOf, v3IterPathOf } from './select.js';
 import { runIter } from './runIter.js';
+
+/**
+ * graph-interp 实际执行的是 0.3 图文件(iters/v3/<id>/<id>.iter.json)。展示步骤条和流程图时优先用它,
+ * 这样运行前看到的节点与运行中 steps.jsonl 记下的一致;没有 0.3 图的 iter 才退回包装文件里的概要图。
+ */
+function executedGraph(iter: { meta: { id: string }; optimizer: { strategy: string } }): iterV3.V3Graph | null {
+  if (iter.optimizer.strategy !== 'registry://optimizer/graph-interp') return null;
+  const path = v3IterPathOf(process.cwd(), iter.meta.id, []);
+  if (!path) return null;
+  try {
+    const raw = JSON.parse(readFileSync(path, 'utf8')) as { formatVersion?: string; iterator?: { graph?: iterV3.V3Graph } };
+    return raw.formatVersion === '0.3.0' ? raw.iterator?.graph ?? null : null;
+  } catch { return null; }
+}
 
 // evo iter list | suggest | run | derive。
 const ITER_USAGE = [
@@ -56,11 +71,12 @@ export async function runIterCli(argv: string[]): Promise<void> {
     const v = path ? loadIterFile(path) : undefined;
     if (!v?.ok || !v.iter) { console.error('Invalid iter or not found'); process.exit(2); }
     const it = v.iter;
+    const g3 = executedGraph(it);
     const view = {
       id: it.meta.id, name: it.meta.name, description: it.meta.description, intents: it.meta.intents,
       nameEn: it.meta.nameEn, descriptionEn: it.meta.descriptionEn, intentsEn: it.meta.intentsEn,
       artifactClass: it.artifact.class, strategy: it.optimizer.strategy, ungoverned: v.ungoverned, role: it.meta.role ?? 'use',
-      loadable: !!resolveIterStrategy(it.optimizer.strategy), panels: consolePanels(it), inputs: it.inputs ?? [], loop: iterLoopSteps(it),
+      loadable: !!resolveIterStrategy(it.optimizer.strategy), panels: consolePanels(it), inputs: it.inputs ?? [], loop: g3 ? v3LoopSteps(g3) : iterLoopSteps(it),
     };
     console.log(asJson ? JSON.stringify(view) : JSON.stringify(view, null, 2));
     return;
@@ -70,7 +86,8 @@ export async function runIterCli(argv: string[]): Promise<void> {
     const path = iterPathOf(ref, dir);
     const v = path ? loadIterFile(path) : undefined;
     if (!v?.ok || !v.iter) { console.error('Invalid iter or not found'); process.exit(2); }
-    console.log(JSON.stringify(toGraphView(v.iter), null, 2));
+    const g3 = executedGraph(v.iter);
+    console.log(JSON.stringify(g3 ? v3GraphView(g3) : toGraphView(v.iter), null, 2));
     return;
   }
   if (sub === 'serve') {
