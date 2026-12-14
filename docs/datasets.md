@@ -7,6 +7,7 @@ Assayer ships **no dataset files**. Every topic reads a `cases.jsonl` that a sma
 | `seed` | SWE-bench Verified | MIT | `scripts/data/swebench_cases.py` | `iters/v3/seed/splits/{train16,val12,test33}_ids.txt` |
 | `imagesr` | DRealSR Test_x4 | research use | `scripts/data/imagesr_prepare.py` | `iters/v3/imagesr-seed/splits/sr80_{train24,val6,test12}.ids` |
 | `srmetric` | DRealSR Test_x4 | research use | `scripts/data/srmetric_prepare.py` | `iters/v3/imagesr-seed/splits/sr80_{train24,val6,test12}.ids` |
+| `pruning` | OPT-125m / OPT-350m + WikiText-2 | see the model and dataset cards | none shipped: each case names its own scoring script (`judge.script`) | — |
 | `pptfix` | PPTBench V3 | see dataset card | `scripts/data/pptfix_prepare.py` | — |
 | `deckedit` | DECKEDIT-BENCH | CC BY-NC 4.0 | `scripts/data/deckedit_prepare.py` | — |
 | `pptedit` | PPTArena | see dataset card | `scripts/data/pptedit_prepare.py` | — |

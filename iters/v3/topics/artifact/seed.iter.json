@@ -2,35 +2,67 @@
   "formatVersion": "0.3.0",
   "meta": {
     "id": "artifact-seed",
-    "name": "Generic artifact seed: produce → self-check → judge → score gate",
-    "description": "Starting point for any artifact (slides / documents / prompt sets ...): a coding-agent produces the artifact into artifact/ according to the evolution goal and the case requirements; the host self-checks it (exists / can be opened); a frozen judge scores it against goal + rubric; a score ≥ threshold passes, otherwise the artifact is redone with the review comments, and handed to a human once retries are exhausted. Rendered with `evo iter seed init` from artifact / goal before use; the Resumer evolves the prompt, threshold, retries and graph structure.",
-    "intents": ["make an artifact"]
+    "name": "通用制品种子:一个 agent 做完即评估",
+    "description": "所有制品类 topic 共用的起点:一个 coding-agent 按进化目标与本题任务说明把产物写到 artifact/,做完即由宿主评测。自检、打分、重做、拦截都不在种子里,是否需要、怎么做,留给进化。",
+    "intents": [
+      "做制品"
+    ]
   },
-  "artifact": { "class": "artifact", "target": "registry://target/artifact" },
+  "artifact": {
+    "class": "artifact",
+    "target": "registry://target/artifact"
+  },
   "iterator": {
-    "config": { "model": "GLM-5.2", "goal": "", "threshold": 0.6, "retries": 2 },
+    "config": {
+      "model": "GLM-5.2",
+      "goal": "",
+      "topic": "artifact"
+    },
     "graph": {
       "entry": "produce",
       "nodes": [
-        { "id": "tries", "kind": "store", "backend": "counter" },
-        { "id": "produce", "kind": "agent", "backend": "coding-agent", "role": "按进化目标与本题需求生产制品;有评审意见就照着改",
-          "prompt": { "template": "file:prompts/produce.md" },
-          "inputs": { "goal": "task.goal", "case": "task", "feedback": "judge.reasons" },
-          "next": { "to": "selfCheck" } },
-        { "id": "selfCheck", "kind": "run", "category": "exec", "impl": "registry://run/artifact-selfcheck", "next": { "to": "selfGate" } },
-        { "id": "selfGate", "kind": "check", "eval": "rule",
-          "rules": [{ "when": { "op": "eq", "args": [{ "var": "selfCheck.ok" }, { "lit": true }] }, "key": "ok" }], "default": "bad",
-          "on": { "ok": { "to": "judge" }, "bad": { "to": "budget" } } },
-        { "id": "judge", "kind": "run", "category": "score", "impl": "registry://run/artifact-judge", "next": { "to": "scoreGate" } },
-        { "id": "scoreGate", "kind": "check", "eval": "rule",
-          "rules": [{ "when": { "op": "ge", "args": [{ "var": "judge.score" }, { "var": "iter.threshold" }] }, "key": "pass" }], "default": "fail",
-          "on": { "pass": "done", "fail": { "to": "budget" } } },
-        { "id": "budget", "kind": "check", "eval": "limit", "counter": "tries", "max": "iter.retries", "increment": true, "writes": ["tries"],
-          "on": { "under": { "to": "produce", "loop": "retry", "limit": 10 }, "over": { "escalate": "human" } } }
+        {
+          "id": "produce",
+          "kind": "agent",
+          "backend": "coding-agent",
+          "role": "按进化目标与本题任务说明完成任务,把产物写到工作区的 artifact/",
+          "prompt": {
+            "template": "file:prompts/produce.md"
+          },
+          "inputs": {
+            "goal": "task.goal",
+            "case": "task"
+          },
+          "next": "done"
+        }
       ]
     },
-    "policies": { "resilience": { "impl": "registry://resilience/watchdog-rotate", "quota": { "perModel": 2 } } }
+    "policies": {
+      "resilience": {
+        "impl": "registry://resilience/watchdog-rotate",
+        "quota": {
+          "perModel": 2
+        }
+      }
+    }
   },
-  "governance": { "profile": "research", "disabled": ["reviewerIsolation", "holdoutSealed", "gapGate", "hardPrereqs", "humanGate"] },
-  "editable": ["/iterator/graph", "/iterator/config", "/iterator/policies"]
+  "governance": {
+    "profile": "research",
+    "disabled": [
+      "reviewerIsolation",
+      "holdoutSealed",
+      "gapGate",
+      "hardPrereqs",
+      "humanGate"
+    ]
+  },
+  "editable": [
+    "/iterator/config",
+    "/iterator/agents",
+    "/iterator/gates",
+    "/iterator/graph",
+    "/iterator/templates",
+    "/iterator/policies",
+    "file:**"
+  ]
 }

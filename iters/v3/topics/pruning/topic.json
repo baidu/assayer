@@ -1,0 +1,38 @@
+{
+  "name": "pruning",
+  "kind": "artifact",
+  "title": "Model pruning (prune a pretrained language model to a target sparsity; Wanda/SparseGPT protocol, scored by the official WikiText-2 perplexity and sparsity audit)",
+  "caseIdField": "id",
+  "caseSchema": [
+    {
+      "id": "model_dir",
+      "label": "Directory of the model to prune (HuggingFace format)",
+      "type": "string",
+      "required": true
+    },
+    {
+      "id": "pruning_dir",
+      "label": "Work root directory (model / calibration data / official library)",
+      "type": "string",
+      "required": true
+    },
+    {
+      "id": "brief",
+      "label": "Task description (target sparsity, submission interface, judge criteria)",
+      "type": "string",
+      "required": true
+    }
+  ],
+  "evaluate": "artifact",
+  "judge": {
+    "kind": "script",
+    "k": 1
+  },
+  "fitness": {
+    "kind": "score",
+    "misreleasePenalty": 1
+  },
+  "lintWords": [],
+  "seed": "../artifact/seed.iter.json",
+  "resumerHints": "resumer-topic.md"
+}

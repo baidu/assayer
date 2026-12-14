@@ -27,6 +27,6 @@
     "misreleasePenalty": 1
   },
   "lintWords": [],
-  "seed": "seed.iter.json",
+  "seed": "../artifact/seed.iter.json",
   "resumerHints": "resumer-topic.md"
 }

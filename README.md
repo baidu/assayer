@@ -116,6 +116,7 @@ No dataset files ship with this repository. Each topic has a preparation script 
 | `seed` | repository repair | SWE-bench Verified | harness |
 | `imagesr` | 4× real-world super-resolution | DRealSR | LLM + reference |
 | `srmetric` | 4× real-world super-resolution | DRealSR | script (PSNR / SSIM) |
+| `pruning` | pruning a pretrained language model to a target sparsity | OPT models + WikiText-2 | script (perplexity + sparsity audit) |
 | `image` | image editing | small in-repo set | LLM |
 | `artifact` | generic artifact production | any `cases.jsonl` | LLM |
 | `pptedit` | slide editing by instruction | PPTArena | LLM + reference |

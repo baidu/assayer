@@ -2,10 +2,10 @@
   "formatVersion": "0.3.0",
   "meta": {
     "id": "image-seed",
-    "name": "image seed · produce → self-check → judge",
-    "description": "Starting point for any image edit (deblur / denoise / exposure and color-cast correction / upscaling / watermark removal ...): a vision-capable coding-agent opens the original image, finds the defects against the edit request, fixes them with PIL and writes the result to artifact/ (same size, plus a side-by-side comparison); the host self-checks that it opens; a frozen judge scores the image against the evolution goal + rubric. Rendered with `evo iter seed init --topic image` before use.\n\nEvolution goal: Evolution goal: Fix the image as requested: remove the requested defects, introduce no new problems (over-sharpened halos / color banding / smearing), keep size and composition unchanged",
+    "name": "image seed · one agent, evaluated when done",
+    "description": "所有制品类 topic 共用的起点:一个 coding-agent 按进化目标与本题任务说明把产物写到 artifact/,做完即由宿主评测。自检、打分、重做、拦截都不在种子里,是否需要、怎么做,留给进化。\n\nEvolution goal: Upscale a real-world photo 4x so that it scores higher than bicubic upscaling on PSNR / SSIM",
     "intents": [
-      "edit an image"
+      "produce a image"
     ]
   },
   "artifact": {
@@ -17,123 +17,18 @@
       "entry": "produce",
       "nodes": [
         {
-          "id": "tries",
-          "kind": "store",
-          "backend": "counter"
-        },
-        {
           "id": "produce",
           "kind": "agent",
           "backend": "coding-agent",
-          "role": "打开原图、对照修改要求找缺陷并修好;有评审意见就照着改",
+          "role": "按进化目标与本题任务说明完成任务,把产物写到工作区的 artifact/",
           "prompt": {
             "template": "file:prompts/produce.md"
           },
           "inputs": {
             "goal": "task.goal",
-            "case": "task",
-            "feedback": "judge.reasons"
+            "case": "task"
           },
-          "next": {
-            "to": "selfCheck"
-          }
-        },
-        {
-          "id": "selfCheck",
-          "kind": "run",
-          "category": "exec",
-          "impl": "registry://run/artifact-selfcheck",
-          "next": {
-            "to": "selfGate"
-          }
-        },
-        {
-          "id": "selfGate",
-          "kind": "check",
-          "on": {
-            "ok": {
-              "to": "judge"
-            },
-            "bad": {
-              "to": "budget"
-            }
-          },
-          "eval": "rule",
-          "rules": [
-            {
-              "when": {
-                "op": "eq",
-                "args": [
-                  {
-                    "var": "selfCheck.ok"
-                  },
-                  {
-                    "lit": true
-                  }
-                ]
-              },
-              "key": "ok"
-            }
-          ],
-          "default": "bad"
-        },
-        {
-          "id": "judge",
-          "kind": "run",
-          "category": "score",
-          "impl": "registry://run/artifact-judge",
-          "next": {
-            "to": "scoreGate"
-          }
-        },
-        {
-          "id": "scoreGate",
-          "kind": "check",
-          "on": {
-            "pass": "done",
-            "fail": {
-              "to": "budget"
-            }
-          },
-          "eval": "rule",
-          "rules": [
-            {
-              "when": {
-                "op": "ge",
-                "args": [
-                  {
-                    "var": "judge.score"
-                  },
-                  {
-                    "var": "iter.threshold"
-                  }
-                ]
-              },
-              "key": "pass"
-            }
-          ],
-          "default": "fail"
-        },
-        {
-          "id": "budget",
-          "kind": "check",
-          "on": {
-            "under": {
-              "to": "produce",
-              "loop": "retry",
-              "limit": 10
-            },
-            "over": {
-              "escalate": "human"
-            }
-          },
-          "writes": [
-            "tries"
-          ],
-          "eval": "limit",
-          "counter": "tries",
-          "max": "iter.retries",
-          "increment": true
+          "next": "done"
         }
       ]
     },
@@ -146,11 +41,9 @@
       }
     },
     "config": {
-      "model": "Grok-4.7",
-      "goal": "按修改要求把图修好:要求的缺陷修掉、不引入新问题(过锐白边 / 色块 / 涂抹感)、尺寸与构图不变",
-      "threshold": 0.6,
-      "retries": 2,
-      "topic": "image"
+      "model": "GLM-5.2",
+      "goal": "Upscale a real-world photo 4x so that it scores higher than bicubic upscaling on PSNR / SSIM",
+      "topic": "srmetric"
     }
   },
   "governance": {

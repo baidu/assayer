@@ -116,7 +116,7 @@ A topic adapts the loop to a kind of artifact. It is a directory `iters/v3/topic
 | `seed` | the seed iter for this topic |
 | `resumerHints` | topic notes given to the proposer |
 
-Shipped topics: `seed` (repository repair), `artifact` (slide briefs), `image` (image editing), `imagesr` (super-resolution, LLM judge), `srmetric` (super-resolution, PSNR / SSIM script judge), `pptedit` / `pptfix` / `deckedit` (presentation editing and repair). Datasets are described in [datasets.md](datasets.md).
+Shipped topics: `seed` (repository repair), `artifact` (slide briefs), `image` (image editing), `imagesr` (super-resolution, LLM judge), `srmetric` (super-resolution, PSNR / SSIM script judge), `pptedit` / `pptfix` / `deckedit` (presentation editing and repair), `pruning` (pruning pretrained language models, script judge). Datasets are described in [datasets.md](datasets.md).
 
 ## Evolution extensibility
 

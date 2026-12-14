@@ -1,0 +1,206 @@
+{
+  "formatVersion": "0.3.0",
+  "meta": {
+    "id": "seed-1a-v3",
+    "name": "Code seed · one agent writes a patch from the issue, evaluated when done",
+    "description": "Starting point for code topics: solve has a single coding agent that changes the source from the issue text; the host evaluates the result when it finishes. Self-checks, verification, rework on rejection and blocking are not part of the seed; whether they are needed and how to build them is left to evolution. The sandbox probe and the leak audit are the host's environment and integrity checks and are not evolvable.",
+    "intents": [
+      "fix a bug"
+    ]
+  },
+  "artifact": {
+    "class": "code",
+    "target": "registry://target/swe-repo"
+  },
+  "iterator": {
+    "graph": {
+      "entry": "probe",
+      "nodes": [
+        {
+          "id": "probe",
+          "kind": "run",
+          "category": "exec",
+          "impl": "registry://run/sandbox-probe",
+          "next": {
+            "to": "probeCheck"
+          }
+        },
+        {
+          "id": "probeCheck",
+          "kind": "check",
+          "eval": "rule",
+          "rules": [
+            {
+              "when": {
+                "op": "eq",
+                "args": [
+                  {
+                    "var": "probe.ok"
+                  },
+                  {
+                    "lit": true
+                  }
+                ]
+              },
+              "key": "ok"
+            }
+          ],
+          "default": "bad",
+          "on": {
+            "ok": {
+              "to": "solve"
+            },
+            "bad": {
+              "escalate": "abort"
+            }
+          }
+        },
+        {
+          "id": "solve",
+          "kind": "subgraph",
+          "template": "solve",
+          "next": {
+            "to": "audit"
+          },
+          "onExhausted": {
+            "to": "audit"
+          }
+        },
+        {
+          "id": "audit",
+          "kind": "run",
+          "category": "exec",
+          "impl": "registry://run/leak-audit",
+          "next": {
+            "to": "auditCheck"
+          }
+        },
+        {
+          "id": "auditCheck",
+          "kind": "check",
+          "eval": "rule",
+          "rules": [
+            {
+              "when": {
+                "op": "eq",
+                "args": [
+                  {
+                    "var": "audit.clean"
+                  },
+                  {
+                    "lit": true
+                  }
+                ]
+              },
+              "key": "clean"
+            }
+          ],
+          "default": "dirty",
+          "on": {
+            "clean": "done",
+            "dirty": {
+              "return": {
+                "status": "untrusted"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "templates": {
+      "solve": {
+        "entry": "modify",
+        "nodes": [
+          {
+            "id": "modify",
+            "kind": "agent",
+            "backend": "coding-agent",
+            "role": "modify",
+            "prompt": {
+              "template": "file:prompts/gen0-modify.md"
+            },
+            "inputs": {
+              "problem": "task.problem"
+            },
+            "next": "return",
+            "policy": {
+              "capabilities": {
+                "exec": false
+              }
+            }
+          }
+        ]
+      }
+    },
+    "policies": {
+      "resilience": {
+        "impl": "registry://resilience/watchdog-rotate",
+        "quota": {
+          "perModel": 2
+        }
+      }
+    }
+  },
+  "fitness": {
+    "score": "registry://fitness/swe-delivered-minus-misrelease",
+    "perInstance": true,
+    "feedback": null,
+    "dims": [
+      {
+        "name": "delivered",
+        "role": "objective",
+        "source": "deterministic"
+      },
+      {
+        "name": "misrelease",
+        "role": "constraint",
+        "source": "deterministic"
+      },
+      {
+        "name": "f2pPassed",
+        "role": "diagnostic",
+        "source": "deterministic"
+      },
+      {
+        "name": "newP2pFailures",
+        "role": "diagnostic",
+        "source": "deterministic"
+      }
+    ]
+  },
+  "taskSuite": {
+    "train": "registry://suite/route2_seed16",
+    "holdout": {
+      "ref": "registry://suite/test33",
+      "sealed": true
+    },
+    "seed": 0
+  },
+  "budget": {
+    "primaryUnit": "wallClockSec",
+    "caps": {
+      "wallClockSec": 21600,
+      "llmCalls": 400
+    }
+  },
+  "evaluator": {
+    "ref": "registry://evaluator/swe-bench",
+    "kind": "deterministic",
+    "frozen": true
+  },
+  "governance": {
+    "profile": "product",
+    "reviewerIsolation": true,
+    "holdoutSealed": true,
+    "gapGate": {
+      "max": 0
+    },
+    "hardPrereqs": [],
+    "humanGate": "on-merge"
+  },
+  "editable": [
+    "/iterator/templates/solve",
+    "/iterator/policies",
+    "file:prompts/*"
+  ]
+}

@@ -2,8 +2,8 @@
   "formatVersion": "0.2.0",
   "meta": {
     "id": "image-seed",
-    "name": "image seed · produce → self-check → judge (generic artifact seed)",
-    "description": "Initialized from the generic artifact seed per goal: fix the requested defects without introducing new ones (over-sharp halos, color blocks, smearing), keeping size and composition unchanged. Graph: iters/v3/image-seed/image-seed.iter.json; one case = fill inputs (caseSchema) and run graph-interp; artifacts land in archive.",
+    "name": "Image seed · one agent completes the task, then the host evaluates",
+    "description": "Starting point for image tasks: a single coding agent completes the task from the evolution goal and the case description, then the host evaluates the result. Graph: iters/v3/image-seed/image-seed.iter.json; one case = fill inputs (caseSchema) and run graph-interp; artifacts land in archive.",
     "intents": [
       "make an image",
       "image artifact",
@@ -22,7 +22,7 @@
         {
           "id": "produce",
           "kind": "claim",
-          "role": "Produce the artifact into artifact/ according to the evolution goal and the case requirements (prompt: prompts/produce.md in the graph directory)",
+          "role": "Complete the task from the evolution goal and the case description; write the artifact to artifact/ in the workspace",
           "output": {
             "contract": "optimization",
             "claims": []
@@ -219,10 +219,7 @@
     "gapGate": {
       "max": 0
     },
-    "hardPrereqs": [
-      "selfCheck",
-      "judge"
-    ],
+    "hardPrereqs": [],
     "humanGate": "on-merge"
   },
   "editable": [
