@@ -68,16 +68,33 @@ export function judgeTemplateOf(topicDir: string): string | undefined {
   const f = join(topicDir, 'judge.md'); return existsSync(f) ? readFileSync(f, 'utf8') : undefined;
 }
 
+/** 上次评测被中断(如磁盘写满)后续用已有的结论:本轮同题的工作区里已有完整的 judge.json(图跑完、判官也判了)就不再重跑。
+ *  图出错或判官出错的题不算完整,照常重跑;续用的题记不到 token 与用时,记为 null。 */
+function reusedCase(d: ArtifactEvalDeps, exp: string, id: string): CaseResult | null {
+  const f = join(d.evalRoot, exp, id, 'judge.json');
+  if (!existsSync(f)) return null;
+  try {
+    const j = JSON.parse(readFileSync(f, 'utf8')) as { outcome?: Outcome; error?: string | null; judgeError?: string | null; judge?: { score?: unknown } };
+    if (!j.outcome || j.error || j.judgeError || typeof j.judge?.score !== 'number') return null;
+    return { outcome: j.outcome, evidenceDir: join(d.evalRoot, exp, id), efficiency: null as CaseResult['efficiency'], score: j.judge.score };
+  } catch { return null; }
+}
+
 /** 组装 Evaluate(iterFile 由 TouchstoneState 在每代传入);并发 ≤ conc。 */
 export function makeArtifactEvaluate(d: ArtifactEvalDeps): Evaluate {
   return async (iterFile, ids, tag) => {
     const exp = tag.replace(/[^A-Za-z0-9_-]/g, '_');
     d.hooks?.onStart?.(ids.length);
     const out: Record<string, CaseResult> = {};
-    let next = 0;
+    let next = 0; let reused = 0;
     await Promise.all(Array.from({ length: Math.max(1, Math.min(d.conc, ids.length)) }, async () => {
-      for (;;) { const i = next++; if (i >= ids.length) return; const id = ids[i]!; const r = await evalOneCase(d, iterFile, exp, id); out[id] = { outcome: r.outcome, evidenceDir: r.evidenceDir, efficiency: r.efficiency, ...(r.score !== undefined ? { score: r.score } : {}) }; d.hooks?.onCase?.(id, r.outcome); }
+      for (;;) {
+        const i = next++; if (i >= ids.length) return; const id = ids[i]!;
+        const old = reusedCase(d, exp, id);
+        if (old) { out[id] = old; reused++; d.hooks?.onCase?.(id, old.outcome); continue; }
+        const r = await evalOneCase(d, iterFile, exp, id); out[id] = { outcome: r.outcome, evidenceDir: r.evidenceDir, efficiency: r.efficiency, ...(r.score !== undefined ? { score: r.score } : {}) }; d.hooks?.onCase?.(id, r.outcome); }
     }));
+    if (reused) console.log(`[eval] ${exp}: the previous evaluation was interrupted; reusing ${reused} case(s) that were already judged`);
     return out;
   };
 }

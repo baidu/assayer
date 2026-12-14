@@ -16,3 +16,4 @@ export * from './fileRunner.js';
 export * from './view.js';
 export * as equiv from './equiv/index.js';
 export * from './graphdiff.js';
+export * from './storageGuard.js';

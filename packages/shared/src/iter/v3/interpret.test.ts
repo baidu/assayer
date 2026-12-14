@@ -234,3 +234,39 @@ describe('the visualization view reads the same run state', () => {
     expect(v.nodes.map((n) => n.path)).toEqual(['s', 's/a', 's/b']);
   });
 });
+
+describe('environment failures fail the run directly (out of storage and the like)', () => {
+  const fatal = (): Error => Object.assign(new Error('Out of storage: the disk holding /work has only 22G free'), { fatal: true });
+  const chain = (impl: string): V3Graph => ({ entry: 'a', nodes: [
+    { id: 'a', kind: 'run', category: 'operator', impl: 'registry://t/add', next: { to: 'b' } },
+    { id: 'b', kind: 'run', category: 'exec', impl, next: { to: 'c' } },
+    { id: 'c', kind: 'run', category: 'operator', impl: 'registry://t/add', next: 'done' },
+  ] });
+
+  it('a node throws an error marked fatal: runGraph3 ends with that error and later nodes do not run', async () => {
+    registerRun('registry://t/nospace', { category: 'exec', run: () => { throw fatal(); } });
+    const entered: string[] = [];
+    let caught: unknown;
+    try { await runGraph3({ graph: chain('registry://t/nospace'), onEnter: (p) => { entered.push(p); } }); } catch (e) { caught = e; }
+    expect((caught as Error).message).toContain('Out of storage');
+    expect(entered).toEqual(['a', 'b']);
+  });
+
+  it('an ordinary error still becomes status=error and the run continues', async () => {
+    const entered: string[] = [];
+    const r = await runGraph3({ graph: chain('registry://t/boom'), onEnter: (p) => { entered.push(p); } });
+    expect(r.exit.kind).toBe('done');
+    expect(r.vars.b).toMatchObject({ status: 'error' });
+    expect(entered).toEqual(['a', 'b', 'c']);
+  });
+
+  it('the host callback before a node throws: the node does not run and the run ends with that error', async () => {
+    const entered: string[] = [];
+    let caught: unknown;
+    try {
+      await runGraph3({ graph: chain('registry://t/add'), onEnter: (p) => { if (p === 'b') throw fatal(); entered.push(p); } });
+    } catch (e) { caught = e; }
+    expect((caught as Error).message).toContain('Out of storage');
+    expect(entered).toEqual(['a']);
+  });
+});

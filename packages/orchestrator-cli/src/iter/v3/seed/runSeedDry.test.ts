@@ -38,11 +38,22 @@ async function dry(file: string, w: World) {
 
 describe('v0.3 种子干跑', () => {
   it('gen-0:modify → gate 放出', async () => {
-    const { s, seen } = await dry('seed-min.iter.json', { verdicts: [], replies: () => '改好了' });
+    const { s, seen } = await dry('seed-min.iter.json', { verdicts: [], replies: () => 'Done' });
     expect([s.status, s.terminal, releasedFromTerminal(s.terminal)]).toEqual(['done', 'gate', true]);
     expect(seen.length).toBe(1);
     expect(seen[0]!.bash).toBe('none');
     expect(seen[0]!.query.endsWith('# 问题描述\nP')).toBe(true);
+  });
+  it('seed-1a (single agent): released when the agent ends normally, no gate in the graph; the leak audit and the sandbox probe still block', async () => {
+    const a = await dry('seed-1a.iter.json', { verdicts: [], replies: () => 'Done' });
+    expect([a.s.status, a.s.terminal, releasedFromTerminal(a.s.terminal)]).toEqual(['done', 'gate', true]);
+    expect(a.seen.length).toBe(1);
+    expect((a.s.trace as Array<{ node: string; routeKey?: string }>).some((t) => t.routeKey === 'skip')).toBe(false);
+    const d = await dry('seed-1a.iter.json', { verdicts: [], replies: () => 'Done', dirty: true });
+    // 审计命中 → 以「不可信」结束并记 untrusted;放不放出仍只看 solve 有没有正常结束(与 seed-min 的口径相同)
+    expect([d.s.status, d.s.untrusted, releasedFromTerminal(d.s.terminal)]).toEqual(['return', true, true]);
+    const b = await dry('seed-1a.iter.json', { verdicts: [], replies: () => 'Done', probeOk: false });
+    expect([b.s.status, releasedFromTerminal(b.s.terminal)]).toEqual(['escalated', false]);
   });
   it('gen-4:verify 先 fail 一次再 pass → 打回一次后放出;verify 拿 sandbox-docker 档(evo-docker + 只读 / 工作区内命令)', async () => {
     const { s, seen } = await dry('seed-gen4.iter.json', { verdicts: ['fail', 'pass'], replies: () => 'ok' });

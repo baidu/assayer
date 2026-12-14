@@ -4,9 +4,9 @@ import { fileURLToPath } from 'node:url';
 import { v3GraphView, v3LoopSteps } from './view.js';
 import type { V3Graph } from './v3/schema.js';
 
-// The image seed shipped with the repository: an agent node, two run nodes, three checks and one store node,
+// The slide seed shipped with the repository: an agent node, two run nodes, three checks and one store node,
 // with a back edge from the budget check to the producing node.
-const seed = JSON.parse(readFileSync(fileURLToPath(new URL('../../../../iters/v3/image-seed/image-seed.iter.json', import.meta.url)), 'utf8')) as {
+const seed = JSON.parse(readFileSync(fileURLToPath(new URL('../../../../iters/v3/ppt-seed/ppt-seed.iter.json', import.meta.url)), 'utf8')) as {
   iterator: { graph: V3Graph };
 };
 

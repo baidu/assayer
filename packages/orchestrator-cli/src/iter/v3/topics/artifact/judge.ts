@@ -125,7 +125,7 @@ export async function judgeArtifact(o: JudgeOpts): Promise<JudgeVerdict & { verd
       const r = r0.error ? spawnSync('bash', [o.script], { cwd: o.workDir, encoding: 'utf8', env }) : r0;
       const out = (r.stdout || '').trim();
       const j = iterV3.lastJsonObject(out);
-      if (!j) throw new Error(`The scoring script did not output JSON (exit ${r.status}):${out.slice(-300)}${r.stderr ? ` ${r.stderr.slice(-300)}` : ''}`);
+        if (!j) throw new Error(`The scoring script did not output JSON (exit ${r.status}):${out.slice(-300)}${r.stderr ? ` ${r.stderr.slice(-300)}` : ''}`);
       return { v: normalize(j), raw: out };
     }
     if (!o.session) throw new Error('The LLM judge requires a session port');

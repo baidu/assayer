@@ -2,9 +2,10 @@
 // 用法:tsx runTouchstone.ts <spec.json>
 //   spec = { runId, root(进化器状态目录), harness(实验目录,含 scripts/batch.sh 与 out/), seedIter, touchstoneIter,
 //            suite: { name, idsFile, sha256 }, dataset(SWE-bench jsonl,取训练题元数据做 lint 词表),
-//            conc, tail, lock(路线锁), maxGens?, env(评测 worker 共用的环境变量), resumerModel?, mustHide?[] }
+//            conc, tail, lock(路线锁), maxGens?, env(评测 worker 共用的环境变量), resumerModel?, mustHide?[],
+//            storage?: { minFreeGb?(缺省 25), intervalSec?(缺省 30), paths?[] }(工作目录所在盘剩余空间不足就中止,退出码 3,写 INFRA_ABORT.json) }
 import type { LooseJson } from '@assayer/shared';
-import { readFileSync, existsSync, readdirSync, mkdirSync, writeFileSync } from 'node:fs';
+import { readFileSync, existsSync, readdirSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { spawn } from 'node:child_process';
 import { iterV3, cliAgent, sandbox, getCodingAgent } from '@assayer/shared';
@@ -48,12 +49,22 @@ interface Spec {
   resumerForensics?: boolean;
   /** Resumer 单次会话时限(ms),缺省 3 小时(取证要起容器跑测试,1 小时会被截断) */
   resumerTimeoutMs?: number;
+  /** 存储监测:工作目录所在盘剩余空间不足时立即中止进化(见 StorageSpec) */
+  storage?: StorageSpec;
 }
 
 /** 把种子的 agent 节点模型改成指定值(只改 iterator.config.model;gen-0 的 iter 文件,之后各代都继承)。 */
 export function applyModelOverride(iterFile: string, model: string): void {
   const raw = JSON.parse(readFileSync(iterFile, 'utf8')) as { iterator?: { config?: Record<string, unknown> } };
   raw.iterator = { ...(raw.iterator ?? {}), config: { ...(raw.iterator?.config ?? {}), model } };
+  writeFileSync(iterFile, JSON.stringify(raw, null, 2) + '\n');
+}
+
+/** 往 gen-0 的 iterator.config 里补写本次进化的上下文(topic 名 / 进化目标)。制品类 topic 共用一份单 agent 种子,种子里不带这些;
+ *  单图运行按 config.topic 选 judge 与 caseSchema,所以要和起点模型一样在 init 后写进 gen-0。 */
+export function applySeedContext(iterFile: string, ctx: Record<string, unknown>): void {
+  const raw = JSON.parse(readFileSync(iterFile, 'utf8')) as { iterator?: { config?: Record<string, unknown> } };
+  raw.iterator = { ...(raw.iterator ?? {}), config: { ...(raw.iterator?.config ?? {}), ...ctx } };
   writeFileSync(iterFile, JSON.stringify(raw, null, 2) + '\n');
 }
 
@@ -195,12 +206,101 @@ export function makeHarnessBadAudit(spec: Pick<Spec, 'runId' | 'root' | 'harness
   return makeHarnessPatchAudit(spec, 'bad');
 }
 
+/** 存储监测(spec.storage,都可选):minFreeGb 工作目录所在盘的最小剩余空间(缺省 25G,与准备脚本拒绝解包的阈值一致);
+ *  intervalSec 运行期间多久检查一次(缺省 30);paths 额外要监测的目录。不大于 0 的阈值表示不检查。 */
+export interface StorageSpec { minFreeGb?: number; intervalSec?: number; paths?: string[] }
+
+/** 进化因存储不足中止时写在运行目录里的记录。 */
+export interface InfraAbortRecord { at: string; reason: 'storage'; message: string; path: string; freeGb: number | null; minFreeGb: number }
+
+/** 中止时要做的两件事做成依赖,测试里用替身:结束进程、结束本次进程启动的子进程。 */
+export interface AbortDeps {
+  exit: (code: number) => void;
+  killDescendants: () => number;
+  log?: (m: string) => void;
+}
+
+/** 要监测的目录:进化工作目录(进化结果与中间产物所在处);代码 topic 再加实验目录的 out/ 与暂存目录(EVO_SCRATCH)。 */
+export function storagePathsOf(spec: Pick<Spec, 'root' | 'harness' | 'env' | 'storage'>): string[] {
+  const out = [spec.root];
+  if (spec.harness) {
+    out.push(join(spec.harness, 'out'));
+    const scratch = spec.env?.EVO_SCRATCH ?? process.env.EVO_SCRATCH;
+    if (scratch) out.push(scratch);
+  }
+  return [...new Set([...out, ...(spec.storage?.paths ?? [])])];
+}
+
+/** 读 /proc,列出与 self 同一个进程会话的进程号(没有 /proc 时返回空数组)。启动脚本用 setsid 起本进程,所以它启动的子进程都在这个会话里。 */
+export function sessionPids(self: number): number[] {
+  let names: string[];
+  try { names = readdirSync('/proc'); } catch { return []; }
+  const out: number[] = [];
+  for (const n of names) {
+    if (!/^\d+$/.test(n)) continue;
+    let text: string;
+    try { text = readFileSync(join('/proc', n, 'stat'), 'utf8'); } catch { continue; }   // 进程刚好退出了
+    const rest = text.slice(text.lastIndexOf(')') + 2).split(/\s+/);   // 跳过可能含空格的 comm
+    if (Number(rest[2]) === self) out.push(Number(n));
+  }
+  return out;
+}
+
+/** 结束同一会话里的其它进程(会话、批处理脚本、训练进程),不结束 self。返回结束的进程数。 */
+export function killSessionExcept(self: number, pids: readonly number[] = sessionPids(self), kill: (pid: number) => void = (p) => { try { process.kill(p, 'SIGKILL'); } catch { /* 已退出 */ } }): number {
+  let n = 0;
+  for (const p of pids) if (p !== self) { kill(p); n++; }
+  return n;
+}
+
+/** 存储不足:写 INFRA_ABORT.json、提示、结束子进程、以退出码 3 结束进程。exit 的实现没有结束进程时,这里抛错以免运行继续。 */
+export function abortForStorage(root: string, e: unknown, deps: AbortDeps): never {
+  const err = e as { message?: string; path?: string; freeGb?: number | null; minFreeGb?: number };
+  const rec: InfraAbortRecord = { at: new Date().toISOString(), reason: 'storage', message: String(err.message ?? e),
+    path: String(err.path ?? ''), freeGb: err.freeGb ?? null, minFreeGb: err.minFreeGb ?? 0 };
+  try { mkdirSync(root, { recursive: true }); writeFileSync(join(root, 'INFRA_ABORT.json'), JSON.stringify(rec, null, 2) + '\n'); }
+  catch (we) { (deps.log ?? console.error)('[touchstone] failed to write INFRA_ABORT.json:', we instanceof Error ? we.message : String(we)); }
+  (deps.log ?? console.error)(`[touchstone] evolution failed (environment failure): ${rec.message}; aborted (exit code 3). Free some space and start again to resume`);
+  const n = deps.killDescendants();
+  if (n) (deps.log ?? console.error)(`[touchstone] ended ${n} child process(es) started by this run`);
+  deps.exit(3);
+  throw new Error('Aborted for lack of storage: exit did not end the process');
+}
+
+/** 启动时的检查:通过就清掉上一次留下的 INFRA_ABORT.json,不通过就中止。check 与 deps 可替换,供测试。 */
+export function storageStartup(root: string, o: { paths: readonly string[]; minFreeGb: number }, deps: AbortDeps, check: (p: readonly string[], g: number) => unknown = (p, g) => iterV3.checkStorage(p, g)): void {
+  try { check(o.paths, o.minFreeGb); }
+  catch (e) { abortForStorage(root, e, deps); }
+  rmSync(join(root, 'INFRA_ABORT.json'), { force: true });
+}
+
+/** 运行期间的定时检查:每 intervalSec 秒检查一次,不通过就调用 onAbort(缺省接到 abortForStorage,立即中止,不等当前节点结束)。 */
+export function startStorageWatch(o: { paths: readonly string[]; minFreeGb: number; intervalSec: number; onAbort: (e: unknown) => void },
+  check: (p: readonly string[], g: number) => unknown = (p, g) => iterV3.checkStorage(p, g),
+  setIntervalFn: typeof setInterval = setInterval, clearIntervalFn: typeof clearInterval = clearInterval): { stop: () => void; checks: () => number } {
+  let checks = 0; let stopped = false;
+  const tick = (): void => {
+    if (stopped) return;
+    checks++;
+    try { check(o.paths, o.minFreeGb); } catch (e) { stopped = true; clearIntervalFn(timer); o.onAbort(e); }
+  };
+  const timer = setIntervalFn(tick, Math.max(1, Math.round(o.intervalSec * 1000)));
+  (timer as { unref?: () => void }).unref?.();
+  return { stop: () => { if (stopped) return; stopped = true; clearIntervalFn(timer); }, checks: () => checks };
+}
+
 async function main(): Promise<void> {
   const spec = JSON.parse(readFileSync(process.argv[2]!, 'utf8')) as Spec;
   if (!spec.touchstoneIter) throw new Error('spec is missing touchstoneIter (evolver iter file; the old key evolverIter is no longer used, the entry point is runTouchstone.ts)');
   const release = acquireRouteLock(spec.lock);
   let forensics: Forensics | null = null;
+  // 存储监测:启动时查一次,运行期间定时查;工作目录所在盘剩余空间不足就立即中止(退出码 3),不让进化带着跑不出结果的题继续
+  const storagePaths = storagePathsOf(spec);
+  const minFreeGb = spec.storage?.minFreeGb ?? 25;
+  const deps: AbortDeps = { exit: (code) => process.exit(code), killDescendants: () => killSessionExcept(process.pid) };
+  const watch = startStorageWatch({ paths: storagePaths, minFreeGb, intervalSec: spec.storage?.intervalSec ?? 30, onAbort: (e) => abortForStorage(spec.root, e, deps) });
   try {
+    storageStartup(spec.root, { paths: storagePaths, minFreeGb }, deps);
     registerSeedRunners(); registerSweEvaluator(); registerSeedExecTiers(); registerTouchstoneRunners();
     const ids = loadIds(spec.suite.idsFile, spec.suite.sha256);
     // topic 适配器:数据集每行的 id 字段 / lint 词 / 评测方式 / Resumer 说明都从 topic 来;进化对象 = topic(seed = 朴素种子 / artifact = 制品)
@@ -245,6 +345,12 @@ async function main(): Promise<void> {
         summarize: (gen, cases, ctx) => sweSummary(gen, cases, Object.fromEntries(Object.entries(goldOf(rows, spec.goldDir)).map(([id, g]) => [id, g.testsJson])), ctx) });
     }
 
+    // 制品 topic 共用单 agent 种子:种子里不带 topic 名与进化目标,落成 gen-0 后把本次进化的写进它的 config
+    if (artifact) {
+      st.init();
+      const f = artifact.st.iterPath('gen-0');
+      if (f) applySeedContext(f, { topic: topic.name, goal: spec.goal ?? '' }); else throw new Error('artifact: gen-0 has no candidate iter file');
+    }
     // 被进化 iter 的起点模型(进化器输入 seedModel):先把种子落成 gen-0 再改它的 config.model(图里的 init 节点再来一次是空操作)
     if (spec.seedModel) {
       st.init();
@@ -281,8 +387,12 @@ async function main(): Promise<void> {
     gate.max = Math.max(0, totalGens - done);
     if (done) console.log(`[touchstone] resuming: ${done} generations done, at most ${gate.max} more in this run`);
     prog(lastPhase ?? 'read');
-    const r = await iterV3.runGraph3({ agents: it.iterator.agents, gates: it.iterator.gates, graph: it.iterator.graph, templates: it.iterator.templates, policies: it.iterator.policies, mode: 'live', files: v.files,
+      let r: Awaited<ReturnType<typeof iterV3.runGraph3>>;
+      try {
+        // onEnter:每个节点开始前再确认一次存储,不等定时器的间隔;存储不足时执行器直接抛出,不走「节点出错」
+        r = await iterV3.runGraph3({ agents: it.iterator.agents, gates: it.iterator.gates, graph: it.iterator.graph, templates: it.iterator.templates, policies: it.iterator.policies, mode: 'live', files: v.files,
       ...(spec.resumerModel ? { defaultModel: spec.resumerModel } : {}),
+      onEnter: () => { iterV3.checkStorage(storagePaths, minFreeGb); },
       live: { session: (req: Record<string, unknown>) => session(req as never), exec: makeTouchstoneExec(st) },
       onStep: (s, state) => {
         const ph = phaseOf(s.path);
@@ -291,6 +401,11 @@ async function main(): Promise<void> {
         const err = s.status === 'error' ? (state().stack.find((f) => f.vars[s.node])?.vars[s.node] as { error?: unknown } | undefined)?.error : undefined;
         console.log(`[touchstone] ${s.path} ${s.routeKey ?? ''} ${s.status ?? ''}${err !== undefined ? ` ${String(err).slice(0, 300)}` : ''}`);
       } });
+    } catch (e) {
+      // 节点前检查发现的存储不足:同样走中止流程(写 INFRA_ABORT.json、结束子进程、退出码 3),不让后面的入档等节点继续
+      if (e instanceof iterV3.StorageExceededError) abortForStorage(spec.root, e, deps);
+      throw e;
+    }
     writeFileSync(join(spec.root, 'touchstone_result.json'), JSON.stringify({ exit: r.exit, trace: r.trace }, null, 2));
     // 终选后在 test 上跑一次(制品 topic;test 题绝不进 Resumer 工作区),结果进 progress.json 给终选卡
     if (artifact) {
@@ -304,7 +419,7 @@ async function main(): Promise<void> {
     }
     lastPhase = 'done'; prog('done');
     console.log('[touchstone] done', r.exit);
-  } finally { await forensics?.close().catch(() => undefined); release(); }
+  } finally { watch.stop(); await forensics?.close().catch(() => undefined); release(); }
 }
 
 const isMain = process.argv[1] && /runTouchstone\.(ts|js)$/.test(process.argv[1]);

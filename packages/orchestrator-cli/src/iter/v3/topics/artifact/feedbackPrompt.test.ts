@@ -6,7 +6,8 @@ import { describe, expect, it } from 'vitest';
 import { renderTemplate } from '@assayer/shared/iter/v3/agent.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../../../../../../..');
-const PROMPTS = ['iters/v3/topics/image/prompts/produce.md', 'iters/v3/image-seed/prompts/produce.md', 'iters/v3/topics/artifact/prompts/produce.md', 'iters/v3/ppt-seed/prompts/produce.md', 'iters/v3/ppt-evolved/prompts/produce.md'];
+// 通用种子的 produce 提示词已不带打回重做一节(单 agent 种子);这里只查仓库里留存的旧渲染实例
+const PROMPTS = ['iters/v3/ppt-seed/prompts/produce.md', 'iters/v3/ppt-evolved/prompts/produce.md'];
 const HEAD = '## 上一版被评审打回';
 
 describe('produce 提示词的打回意见', () => {

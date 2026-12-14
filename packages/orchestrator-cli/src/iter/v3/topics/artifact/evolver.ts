@@ -23,6 +23,7 @@ export interface ArtifactSpecPart {
   dataset: string;                   // 数据集 jsonl(train / val / test 的题都在里面)
   suite: { name: string; idsFile: string; sha256: string };
   test?: { idsFile: string; sha256: string };   // 给了就在终选后跑一次,写 final_test.json
+  val?: { idsFile: string; sha256: string };    // 给了就每代在验证集上跑一次(采纳检查用);缺省不跑验证
   conc: number; timeoutMs?: number; mustHide?: string[];
   repoRoot?: string;                 // 定位仓库(盖住 iters/ 不给判官 / 生产者看);缺省 cwd
   /** 评测判官的模型(进化器输入;一次进化内冻结);缺省链见 sessions.judgeModelOf */
@@ -34,6 +35,7 @@ export interface ArtifactSpecPart {
 export interface ArtifactEvolver {
   st: TouchstoneState;
   ids: string[];
+  valIds: string[];
   testIds: string[];
   evaluate: Evaluate;
   cases: Map<string, Row>;
@@ -64,7 +66,8 @@ export function makeArtifactEvolver(spec: ArtifactSpecPart, topicName = 'artifac
   const byId = new Map(rows.map((r) => [caseIdOf(topic, r), r]));
   const ids = loadIds(spec.suite.idsFile, spec.suite.sha256);
   const testIds = spec.test ? loadIds(spec.test.idsFile, spec.test.sha256) : [];
-  const missing = [...ids, ...testIds].filter((id) => !byId.has(id));
+  const valIds = spec.val ? loadIds(spec.val.idsFile, spec.val.sha256) : [];
+  const missing = [...ids, ...valIds, ...testIds].filter((id) => !byId.has(id));
   if (missing.length) throw new Error(`Cases missing from the dataset: ${missing.slice(0, 10).join(', ')}${missing.length > 10 ? '…' : ''}`);
   const repoRoot = spec.repoRoot ?? process.cwd();
   // 沙箱(真机踩过:生产者会去数据集目录找生成脚本、读 img.jsonl 里的参考图):
@@ -88,14 +91,16 @@ export function makeArtifactEvolver(spec: ArtifactSpecPart, topicName = 'artifac
     hooks: { onStart: hooks.onStart, onCase: hooks.onCase } };
   const evaluate = makeArtifactEvaluate(deps);
   const validate = (raw: unknown, baseDir: string) => iterV3.validateV3Iter(raw, { baseDir, requireRegistered: true, categoryOf: iterV3.runCategoryOf, execTierKnown: (n) => !!iterV3.resolveExecTier(n) });
+  // 验证集:每代在 valIds 上跑一次,val.json 记结果;没有配 val 就和以前一样只跑训练题
   const st = new TouchstoneState({ root: spec.root, seedIter: spec.seedIter, suite: { name: spec.suite.name, ids }, evaluate, validate,
+    ...(valIds.length ? { valIds, valEvaluate: evaluate } : {}),
     lintWords: [...new Set([...topic.lintWords, ...ids])],
     catalog: catalogOf(topic, join(repoRoot, 'iters', 'v3', 'touchstone', 'CATALOG.md')),
-    topicText: topicTextOf(topic, spec.goal),
+    topicText: topicTextOf(topic, spec.goal, TOPICS_DIR),
     // artifact 的真实缺省:生产者会话 60 分钟(sessions.ts coderSession),每模型 2 次、watchdog-rotate、shell 档
     hostDefaults: { timeoutMs: spec.timeoutMs ?? 3_600_000, perModel: 2, resilienceImpl: 'watchdog-rotate', defaultExecTier: 'shell' },
     summarize: (gen, cases, ctx) => artifactSummary(gen, cases, ctx) });
-  return { st, ids, testIds, evaluate, cases: byId, topic };
+  return { st, ids, valIds, testIds, evaluate, cases: byId, topic };
 }
 
 export interface FinalTestSummary { final: string; ids: string[]; outcomes: Record<string, string>; scores: Record<string, number | null>; evidence: Record<string, string | null>; meanScore: number | null; delivered: number; misrelease: number; blocked: number; misblock: number; error: number; fitness: number | null;

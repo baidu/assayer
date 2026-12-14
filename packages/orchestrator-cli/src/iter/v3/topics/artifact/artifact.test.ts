@@ -12,6 +12,8 @@ import { spawnSync } from 'node:child_process';
 import { makeArtifactEvaluate, outcomeOf } from './evaluate.js';
 import type { Outcome } from '../../seed/evaluator.js';
 import { loadTopic } from '../index.js';
+import { makeArtifactEvolver } from './evolver.js';
+import { createHash } from 'node:crypto';
 import { SWE_FITNESS, effectNoise, expectedFit, fitOfRun, fitnessOf, fmtPaired, meanFit, paired, scoreFitness, setFitness, type GenEval } from '../../touchstone/census.js';
 import { TouchstoneState } from '../../touchstone/state.js';
 
@@ -225,6 +227,22 @@ describe('full-case evaluation makeArtifactEvaluate', () => {
     expect(coderLog[0]).toContain('目标:做幻灯片');
     expect(coderLog[0]).toContain('需求:做一份关于 iter 格式的 10 页幻灯片');
   });
+  it('rerunning a round after an interrupted evaluation reuses cases that already have a complete verdict and opens no session for them; cases whose graph or judge errored are rerun', async () => {
+    const evalRoot = join(tmp(), 'eval');
+    const iterFile = writeCand(tmp());
+    const seen: string[] = [];
+    const d = deps(evalRoot, { onCase: (id) => seen.push(id) });
+    const first = await makeArtifactEvaluate(d)(iterFile, ['good', 'lowq', 'boom'], 'gen-0');
+    expect(first.good!.efficiency).not.toBeNull();
+    // 中断的形态:评测记录没写成,只留下各题工作区里的 judge.json(boom 那题图出错,不算完整)
+    seen.length = 0; const n0 = coderLog.length;
+    const again = await makeArtifactEvaluate(d)(iterFile, ['good', 'lowq', 'boom'], 'gen-0');
+    expect(Object.fromEntries(Object.entries(again).map(([id, r]) => [id, r.outcome]))).toEqual({ good: 'D', lowq: 'M', boom: 'X' });
+    expect([again.good!.score, again.lowq!.score]).toEqual([0.8, 0.3]);
+    expect([again.good!.efficiency, again.lowq!.efficiency]).toEqual([null, null]);   // 续用的题记不到 token 与用时
+    expect(seen).toEqual(['good', 'lowq', 'boom']);                                        // 三题都报进度
+    expect(coderLog.slice(n0)).toHaveLength(1);                                           // 只有 boom 重跑了一次
+  });
   it('invalid candidate iter → X, no session opened', async () => {
     const before = coderLog.length;
     const f = join(tmp(), 'broken.iter.json'); writeFileSync(f, '{"formatVersion":"0.3.0","meta":{"id":"x"},"iterator":{"graph":{"entry":"nope","nodes":[]}}}');
@@ -243,7 +261,7 @@ describe('full-case evaluation makeArtifactEvaluate', () => {
   });
 });
 
-describe('script judge end to end (in-graph self-scoring and host re-judge share the script)', () => {
+  describe('script judge end to end (in-graph self-scoring and host re-judge share the script)', () => {
   it('数据集每题带 judge.script:图内 judge 节点能调到脚本,selfScore 与宿主分一致,不再被自己的分数门拦下', async () => {
     const name = 'scripted';
     mkdirSync(join(TOPIC_DIR, name));
@@ -270,11 +288,11 @@ describe('script judge end to end (in-graph self-scoring and host re-judge share
   });
 });
 
-describe('normalize: with following / preservation axes from judge.md, the host multiplies them into the total', () => {
-  it('两个分项相乘 = 总分;通过线 0.6 由宿主判;分项与算法写进第 1 条意见', () => {
-    const v = normalize({ following: 0.8, preservation: 1, reasons: ['漏改一处'] });
-    expect(v.score).toBe(0.8); expect(v.pass).toBe(true); expect(v.axes).toEqual({ following: 0.8, preservation: 1 });
-    expect(v.reasons[0]).toContain('Instruction following 0.80'); expect(v.reasons[0]).toContain('preservation 1.00'); expect(v.reasons[1]).toBe('漏改一处');
+  describe('normalize: with following / preservation axes from judge.md, the host multiplies them into the total', () => {
+    it('the two axes multiply into the total; the host applies the 0.6 pass line; the axes and the formula go into the first reason', () => {
+      const v = normalize({ following: 0.8, preservation: 1, reasons: ['漏改一处'] });
+      expect(v.score).toBe(0.8); expect(v.pass).toBe(true); expect(v.axes).toEqual({ following: 0.8, preservation: 1 });
+      expect(v.reasons[0]).toContain('Instruction following 0.80'); expect(v.reasons[0]).toContain('preservation 1.00'); expect(v.reasons[1]).toBe('漏改一处');
     expect(normalize({ following: 0.9, preservation: 0.5 }).score).toBe(0.45);
     expect(normalize({ following: 0.9, preservation: 0.5 }).pass).toBe(false);
   });
@@ -284,7 +302,30 @@ describe('normalize: with following / preservation axes from judge.md, the host 
   });
 });
 
-describe('judge model default chain (judgeModelOf)', () => {
+describe('validation split for artifact topics (spec.val → the evolver state gets valIds / valEvaluate)', () => {
+  it('with val: the evolver exposes valIds and the state is wired for validation; without val: valIds is empty (training cases only, same as before)', () => {
+    // 用真实的 srmetric topic(脚本判官);只验证接线,不跑题(跑题需要真实会话)
+    const dir = tmp();
+    const row = (id: string) => JSON.stringify({ id, input: { material: '/x.pptx', brief: 'b' }, judge: { script: '/x.sh' } });
+    const ds = join(dir, 'cases.jsonl'); writeFileSync(ds, [row('t1'), row('t2'), row('v1')].join('\n') + '\n');
+    const idsFile = (n: string, ids: string[]): string => { const f = join(dir, `${n}.ids`); writeFileSync(f, ids.join('\n') + '\n'); return f; };
+    const sha = (f: string): string => createHash('sha256').update(readFileSync(f)).digest('hex');
+    const tr = idsFile('train', ['t1', 't2']); const va = idsFile('val', ['v1']);
+    const base = { runId: 'r', seedIter: join(dir, 'seed.iter.json'), goal: 'Upscale the image 4x', dataset: ds, conc: 1, repoRoot: dir };
+
+    const withVal = makeArtifactEvolver({ ...base, root: join(dir, 'root-val'), suite: { name: 's', idsFile: tr, sha256: sha(tr) }, val: { idsFile: va, sha256: sha(va) } }, 'srmetric');
+    expect(withVal.ids).toEqual(['t1', 't2']); expect(withVal.valIds).toEqual(['v1']);
+    expect(withVal.st.o.valIds).toEqual(['v1']); expect(typeof withVal.st.o.valEvaluate).toBe('function');
+
+    const noVal = makeArtifactEvolver({ ...base, root: join(dir, 'root-noval'), suite: { name: 's', idsFile: tr, sha256: sha(tr) } }, 'srmetric');
+    expect(noVal.valIds).toEqual([]); expect(noVal.st.o.valIds).toBeUndefined(); expect(noVal.st.o.valEvaluate).toBeUndefined();
+
+    // 验证题不在数据集里 → 直接报错(和训练题、测试题一样)
+    const bad = idsFile('badval', ['nope']);
+    expect(() => makeArtifactEvolver({ ...base, root: join(dir, 'root-bad'), suite: { name: 's', idsFile: tr, sha256: sha(tr) }, val: { idsFile: bad, sha256: sha(bad) } }, 'srmetric')).toThrow(/Cases missing from the dataset/);
+  });
+});
+  describe('judge model default chain (judgeModelOf)', () => {
   const env = { ...process.env };
   afterEach(() => { process.env = { ...env }; });
   it('spec.judgeModel > iterator.config.model > EVO_JUDGE_MODEL > MAIN_MODEL > empty', () => {

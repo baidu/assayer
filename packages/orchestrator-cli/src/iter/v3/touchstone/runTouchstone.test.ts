@@ -1,8 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, writeFileSync, rmSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { makeHarnessEvaluate, readCase } from './runTouchstone.js';
+import { iterV3 } from '@assayer/shared';
+import { abortForStorage, killSessionExcept, makeHarnessEvaluate, readCase, sessionPids, startStorageWatch, storagePathsOf, storageStartup, type AbortDeps } from './runTouchstone.js';
 
 describe('启动器读每题结局', () => {
   it('放出 × 判分 → 结局;没跑出来 → B', () => {
@@ -101,5 +102,96 @@ esac
       expect([r2.n!.outcome, r2.c!.outcome]).toEqual(['B', 'D']);
       expect(existsSync(join(h, 'out', 't_val_gen_1_r1_rx'))).toBe(false);
     } finally { rmSync(h, { recursive: true, force: true }); }
+  });
+});
+
+describe('storage guard: the evolution aborts as soon as the disk holding the work directory runs low', () => {
+  /** 替身:记录退出码与结束的子进程数;exit 抛出哨兵错误,模拟进程被结束 */
+  const fakeDeps = (): AbortDeps & { exits: number[]; killed: number[]; logs: string[] } => {
+    const d = { exits: [] as number[], killed: [] as number[], logs: [] as string[] };
+    return { ...d, exit: (c) => { d.exits.push(c); throw new Error(`EXITED(${c})`); }, killDescendants: () => { d.killed.push(1); return d.killed.length; }, log: (m) => { d.logs.push(m); } };
+  };
+  const ABORT = 'INFRA_ABORT.json';
+
+  it('directories watched: the work directory + the experiment out/ + the scratch directory (EVO_SCRATCH from spec.env or the process environment) + extra directories, deduplicated', () => {
+    const prev = process.env.EVO_SCRATCH;
+    process.env.EVO_SCRATCH = '/tmp/scratch-from-env';
+    try {
+      const p = storagePathsOf({ root: '/r', harness: '/h', env: { EVO_SCRATCH: '/tmp/scratch-from-spec' }, storage: { paths: ['/extra', '/r'] } });
+      expect(p).toEqual(['/r', '/h/out', '/tmp/scratch-from-spec', '/extra']);
+      // 进程环境里的 EVO_SCRATCH(启动脚本导出的)同样算;制品 topic 没有 harness,只看工作目录
+      expect(storagePathsOf({ root: '/r', harness: '/h' })).toEqual(['/r', '/h/out', '/tmp/scratch-from-env']);
+      expect(storagePathsOf({ root: '/r', env: { EVO_SCRATCH: '/tmp/scratch-from-spec' } })).toEqual(['/r']);
+    } finally { if (prev === undefined) delete process.env.EVO_SCRATCH; else process.env.EVO_SCRATCH = prev; }
+  });
+
+  it('the disk holding the work directory has only 22G free (25G required) → writes INFRA_ABORT.json, ends child processes, exits with code 3', () => {
+    const root = mkdtempSync(join(tmpdir(), 'evo-'));
+    const deps = fakeDeps();
+    try {
+      const check = () => { throw new iterV3.StorageExceededError(root, 22, 25); };
+      expect(() => storageStartup(root, { paths: [root], minFreeGb: 25 }, deps, check)).toThrow('EXITED(3)');
+      const rec = JSON.parse(readFileSync(join(root, ABORT), 'utf8'));
+      expect(rec).toMatchObject({ reason: 'storage', path: root, freeGb: 22, minFreeGb: 25 });
+      expect(typeof rec.at).toBe('string');
+      expect(deps.exits).toEqual([3]);
+      expect(deps.killed).toHaveLength(1);
+      expect(deps.logs.join('\n')).toContain('evolution failed (environment failure)');
+    } finally { rmSync(root, { recursive: true, force: true }); }
+  });
+
+  it('the start-up check is the real one: an impossible threshold also aborts, and no state is left beyond the previous run', () => {
+    const root = mkdtempSync(join(tmpdir(), 'evo-'));
+    const deps = fakeDeps();
+    try {
+      expect(() => storageStartup(root, { paths: [root], minFreeGb: 1e9 }, deps)).toThrow('EXITED(3)');
+      expect(existsSync(join(root, ABORT))).toBe(true);
+      expect(deps.exits).toEqual([3]);
+    } finally { rmSync(root, { recursive: true, force: true }); }
+  });
+
+  it('start-up check passes: the abort record left by the previous run is removed and the run continues', () => {
+    const root = mkdtempSync(join(tmpdir(), 'evo-'));
+    const deps = fakeDeps();
+    try {
+      writeFileSync(join(root, ABORT), '{"stale":true}');
+      storageStartup(root, { paths: [root], minFreeGb: 0.000001 }, deps);
+      expect(existsSync(join(root, ABORT))).toBe(false);
+      expect(deps.exits).toEqual([]);
+    } finally { rmSync(root, { recursive: true, force: true }); }
+  });
+
+  it('periodic check while running: the first failure aborts and nothing is checked afterwards; after stop() the timer callback does nothing', () => {
+    let cb: (() => void) | undefined;
+    const cleared: unknown[] = [];
+    const fakeSetInterval = ((fn: () => void) => { cb = fn; return 777; }) as unknown as typeof setInterval;
+    const fakeClearInterval = ((t: unknown) => { cleared.push(t); }) as unknown as typeof clearInterval;
+    let calls = 0; const aborted: unknown[] = [];
+    const w = startStorageWatch({ paths: ['/r'], minFreeGb: 25, intervalSec: 30, onAbort: (e) => { aborted.push(e); } },
+      () => { calls++; if (calls === 2) throw new iterV3.StorageExceededError('/r', 22, 25); return []; }, fakeSetInterval, fakeClearInterval);
+    expect(w.checks()).toBe(0);
+    cb!(); expect(aborted).toHaveLength(0);
+    cb!(); expect(aborted).toHaveLength(1);
+    cb!(); expect(calls).toBe(2);                       // 中止后不再检查
+    expect(cleared).toEqual([777]);                     // 中止时清掉定时器
+    w.stop();
+    expect(w.checks()).toBe(2);
+    expect(cleared).toEqual([777]);                     // stop 不重复清
+  });
+
+  it('abortForStorage: throws when the exit implementation leaves processes alive, so the run cannot continue with partial results', () => {
+    const root = mkdtempSync(join(tmpdir(), 'evo-'));
+    try {
+      let caught: unknown;
+      try { abortForStorage(root, new iterV3.StorageExceededError('/r', 22, 25), { exit: () => undefined, killDescendants: () => 0 }); } catch (e) { caught = e; }
+      expect((caught as Error).message).toContain('exit did not end the process');
+    } finally { rmSync(root, { recursive: true, force: true }); }
+  });
+
+  it('ending child processes: ends only the other processes of the same session, never itself', () => {
+    const killed: number[] = [];
+    expect(killSessionExcept(100, [100, 101, 102], (p) => { killed.push(p); })).toBe(2);
+    expect(killed).toEqual([101, 102]);
+    expect(sessionPids(process.pid).every((p) => Number.isInteger(p) && p > 0)).toBe(true);
   });
 });

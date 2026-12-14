@@ -36,21 +36,19 @@ export function buildArtifactWrapper(template: Iter, o: { name: string; artifact
     flag: flagOf(f.id), detect: f.type === 'path' ? 'Absolute path on this machine; leave empty if none' : 'Take it from the user request',
     }))];
   const w = JSON.parse(JSON.stringify(template)) as Iter;
-  w.meta = { ...w.meta, id: o.name, name: `${o.artifact} seed · produce → self-check → judge (generic artifact seed)`,
-    description: `Initialized from the generic artifact seed for the goal: ${goal.slice(0, 200)}${goal.length > 200 ? '…' : ''}\nGraph file iters/v3/${o.name}/${o.name}.iter.json; one task = fill in the inputs (caseSchema), run it with graph-interp, and artifacts land in archive/iter-runs/<runId>/artifact/.`,
-    intents: [`produce a ${o.artifact}`, `${o.artifact} artifact`, 'adapt the seed prompt'] };
+    w.meta = { ...w.meta, id: o.name, name: `${o.artifact} seed · one agent, evaluated when done (generic artifact seed)`,
+      description: `Initialized from the generic artifact seed for the goal: ${goal.slice(0, 200)}${goal.length > 200 ? '…' : ''}\nGraph file iters/v3/${o.name}/${o.name}.iter.json; one task = fill in the inputs (caseSchema), run it with graph-interp, and artifacts land in archive/iter-runs/<runId>/artifact/.`,
+      intents: [`produce a ${o.artifact}`, `${o.artifact} artifact`, 'adapt the seed prompt'] };
   delete w.meta.role;
   w.artifact = { ...w.artifact, class: o.artifact, target: 'registry://target/artifact' };
   const it = w.iterator as unknown as Record<string, unknown>;
   it.graph = { entry: 'produce', nodes: [
-    { id: 'produce', kind: 'claim', role: 'Produce the artifact into artifact/ for the evolution goal and this task (prompt: prompts/produce.md in the graph directory)', output: { contract: 'optimization', claims: [] }, next: { to: 'selfCheck' } },
-    { id: 'selfCheck', kind: 'check', impl: 'registry://run/artifact-selfcheck', on: { ok: { to: 'judge' }, bad: { retry: 'produce' } } },
-    { id: 'judge', kind: 'check', impl: 'registry://run/artifact-judge', on: { pass: 'done', fail: { retry: 'produce' } } },
-  ] };
-  const sched = it.scheduler as { loops?: unknown[] } | undefined;
-  if (sched) sched.loops = [{ id: 'retry', label: 'Self-check failed / reviewer rejected → redo', from: 'judge', to: 'produce', maxIter: 2 }];
+      { id: 'produce', kind: 'claim', role: 'Complete the task for the evolution goal and this task; write the artifact to artifact/ (prompt: prompts/produce.md in the graph directory)', output: { contract: 'optimization', claims: [] }, next: 'done' },
+    ] };
+    const sched = it.scheduler as { loops?: unknown[] } | undefined;
+    if (sched) sched.loops = [];   // 种子只有一个 agent 节点:没有自检 / 重做循环
   w.taskSuite = { ...w.taskSuite, train: `registry://suite/${o.name}` };
-  if (w.governance.profile === 'product') w.governance = { ...w.governance, hardPrereqs: ['selfCheck', 'judge'] };
+  if (w.governance.profile === 'product') w.governance = { ...w.governance, hardPrereqs: [] };   // 单 agent 种子没有自检 / 判官节点,硬前置清空
   w.fitness = { ...w.fitness, score: 'registry://fitness/artifact-judge-score' };
   w.inputs = inputs;
   return w;
@@ -76,11 +74,11 @@ export function seedInit(o: SeedInitOptions): SeedInitResult {
   const tplFile = join(TOPICS_DIR, topic.name, topic.seed);
   const tpl = iterV3.V3IterSchema.parse(JSON.parse(readFileSync(tplFile, 'utf8')));
   const goal = o.goal.trim();
-  const graph = { ...tpl, meta: { ...tpl.meta, id: o.name, name: `${o.artifact} seed · produce → self-check → judge`, description: `${tpl.meta.description}\n\nEvolution goal: ${goal}`, intents: [`produce a ${o.artifact}`] },
+    const graph = { ...tpl, meta: { ...tpl.meta, id: o.name, name: `${o.artifact} seed · one agent, evaluated when done`, description: `${tpl.meta.description}\n\nEvolution goal: ${goal}`, intents: [`produce a ${o.artifact}`] },
     artifact: { ...tpl.artifact, class: o.artifact }, iterator: { ...tpl.iterator, config: { ...(tpl.iterator.config ?? {}), goal, topic: topic.name } } };
   copyIterWithRefs(tplFile, graphDir);
   const copied = join(graphDir, topic.seed);
-  if (copied !== graphFile) unlinkSync(copied);
+  if (copied !== graphFile && existsSync(copied)) unlinkSync(copied);   // 共用种子(..\/artifact\/…)不会被拷进图目录
   mkdirSync(graphDir, { recursive: true });
   writeFileSync(graphFile, JSON.stringify(graph, null, 2) + '\n');
   const v = iterV3.validateV3Iter(graph, { baseDir: graphDir, categoryOf: iterV3.runCategoryOf });

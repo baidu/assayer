@@ -9,7 +9,7 @@ import { seedInit } from '../../../seedInit.js';
 import { sha256OfIds } from '../../seed/scheduler.js';
 import { catalogOf, makeArtifactEvolver, runFinalTest, topicTextOf } from './evolver.js';
 import { judgeScoresOf } from './summary.js';
-import { applyModelOverride } from '../../touchstone/runTouchstone.js';
+import { applyModelOverride, applySeedContext } from '../../touchstone/runTouchstone.js';
 import { loadTopic } from '../index.js';
 import { fitnessOf, setFitness } from '../../touchstone/census.js';
 
@@ -64,7 +64,7 @@ describe('makeArtifactEvolver', () => {
     const bad = join(spec.root + '-x', 'test.ids'); mkdirSync(join(spec.root + '-x'), { recursive: true }); writeFileSync(bad, 'ghost\n');
     expect(() => makeArtifactEvolver({ ...spec, root: spec.root + '-x', test: { idsFile: bad, sha256: sha256OfIds('ghost\n') } }, 'artifact', {}, fakeSessions([]))).toThrow(/Cases missing from the dataset: ghost/);
   });
-  it('evaluation runs the seed graph + judge: eval.json has scores, fitness = mean score − misrelease; workspace SUMMARY.md has the judge score column; after final selection test runs once and writes final_test.json, not repeated', async () => {
+  it('evaluation runs the seed graph + judge: the single-agent seed does no self-check, every artifact goes to the judge and a bad one counts as misrelease; eval.json has scores, fitness = mean score − misrelease; after final selection test runs once and writes final_test.json, running again does not repeat it', async () => {
     const { spec } = setup(4);
     const log: string[] = [];
     const e = makeArtifactEvolver(spec, 'artifact', {}, fakeSessions(log));
@@ -75,15 +75,15 @@ describe('makeArtifactEvolver', () => {
     e.st.init();
     await e.st.evaluate('gen-0', {});
     const ev = e.st.evalOf('gen-0')!;
-    expect(ev.runs[0]).toEqual({ 'ppt-1': 'D', 'ppt-2': 'D', 'ppt-3': 'B' });   // 差的制品被种子自己的分数门拦下(重试用尽),判官也不过 = B
+    expect(ev.runs[0]).toEqual({ 'ppt-1': 'D', 'ppt-2': 'D', 'ppt-3': 'M' });   // 种子里没有门:差的制品照样交出去,判官不过 = M(误放)
     expect(ev.scores).toEqual([{ 'ppt-1': 0.8, 'ppt-2': 0.8, 'ppt-3': 0.3 }]);
-    // 真种子图跑过:图内 judge 节点 + 宿主判官都调了;逐题 rubric 传到了判官
-    expect(log.filter((l) => l.startsWith('judge:rubric')).length).toBe(2);
+    // 种子里没有 judge 节点:带 rubric 的那题(ppt-2)只有宿主判官调一次(旧种子是图内 judge + 宿主判官共两次);逐题 rubric 传到了判官
+    expect(log.filter((l) => l.startsWith('judge:rubric')).length).toBe(1);
     const { meanFit } = await import('../../touchstone/census.js');
-    expect(meanFit(ev, e.ids).fitness).toBeCloseTo(0.633);
+    expect(meanFit(ev, e.ids).fitness).toBeCloseTo(0.633 - 1);   // 均分 0.633 − 1 个误放
     const work = e.st.workspace();
     const summary = readFileSync(join(work.dir, 'evidence', 'gen-0', 'SUMMARY.md'), 'utf8');
-    expect(summary).toContain('| ppt-3 | B | 0.3 |');
+    expect(summary).toContain('| ppt-3 | M | 0.3 |');
     expect(summary).toContain('内容空洞');
     expect(existsSync(join(work.dir, 'CATALOG.md'))).toBe(true);
     expect(readFileSync(join(work.dir, 'CATALOG.md'), 'utf8')).toContain('artifact-selfcheck');
@@ -134,7 +134,11 @@ describe('makeArtifactEvolver', () => {
     expect(before.iterator.config.model).toBe('GLM-5.2');
     applyModelOverride(f, 'Grok-4.7');
     const after = JSON.parse(readFileSync(f, 'utf8')) as { iterator: { config: Record<string, unknown> } };
-    expect([after.iterator.config.model, after.iterator.config.goal, after.iterator.config.topic]).toEqual(['Grok-4.7', '做技术分享幻灯片', 'artifact']);
+    // 共用种子里不带目标与 topic 名:由 runTouchstone 在 init 后写进 gen-0(applySeedContext),这里只验证模型覆盖
+    expect([after.iterator.config.model, after.iterator.config.goal, after.iterator.config.topic]).toEqual(['Grok-4.7', '做技术分享幻灯片', 'artifact']);   // 目标来自渲染种子(seedInit)
+    applySeedContext(f, { topic: 'srmetric', goal: '做超分' });
+    const ctx = JSON.parse(readFileSync(f, 'utf8')) as { iterator: { config: Record<string, unknown> } };
+    expect([ctx.iterator.config.model, ctx.iterator.config.goal, ctx.iterator.config.topic]).toEqual(['Grok-4.7', '做超分', 'srmetric']);
     expect(existsSync(join(f, '..', 'prompts', 'produce.md'))).toBe(true);
   });
   it('evolver graph and Resumer prompt: propose node inputs carry topic = ws.topicText, the prompt has a {{#topic}} section; the wrapper iter inputs include artifact fields', () => {

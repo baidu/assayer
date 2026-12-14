@@ -39,10 +39,13 @@ describe('loadTopic', () => {
     expect(t.caseSchema.map((f) => [f.id, f.type, f.required])).toEqual([['image', 'path', false], ['brief', 'string', true]]);
     expect(listTopics()).toEqual(expect.arrayContaining(['artifact', 'seed', 'image']));
     const dir = join(TOPICS_DIR, 'image');
-    for (const f of ['seed.iter.json', 'judge.md', 'resumer-topic.md', 'CATALOG.md', 'prompts/produce.md']) expect(existsSync(join(dir, f))).toBe(true);
-    const seed = JSON.parse(readFileSync(join(dir, 'seed.iter.json'), 'utf8')) as { iterator: { config: Record<string, unknown> } };
-    expect([seed.iterator.config.topic, typeof seed.iterator.config.model]).toEqual(['image', 'string']);
-    const v = iterV3.validateV3Iter(seed, { baseDir: dir, categoryOf: iterV3.runCategoryOf });
+    for (const f of ['resumer-topic.md', 'CATALOG.md']) expect(existsSync(join(dir, f))).toBe(true);
+    // 制品类 topic 共用一份单 agent 种子(只有 produce 一个节点);topic 名由宿主在 init 时写进 gen-0
+    expect(t.seed).toBe('../artifact/seed.iter.json');
+    const seedDir = join(TOPICS_DIR, 'artifact');
+    const seed = JSON.parse(readFileSync(join(dir, t.seed!), 'utf8')) as { iterator: { config: Record<string, unknown>; graph: { nodes: { id: string }[] } } };
+    expect([seed.iterator.graph.nodes.map((n) => n.id), seed.iterator.config.topic, typeof seed.iterator.config.model]).toEqual([['produce'], 'artifact', 'string']);
+    const v = iterV3.validateV3Iter(seed, { baseDir: seedDir, categoryOf: iterV3.runCategoryOf });
     expect(v.errors, JSON.stringify(v.errors)).toEqual([]);
   });
   it('TOPICS_DIR points at the repo iters/v3/topics', () => { expect(TOPICS_DIR.replace(/\/$/, '').endsWith('iters/v3/topics')).toBe(true); });

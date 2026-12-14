@@ -25,11 +25,11 @@ describe('built-in artifact topic', () => {
     expect(existsSync(join(TOPICS_DIR, 'artifact', 'judge.md'))).toBe(true);
     expect(existsSync(join(TOPICS_DIR, 'artifact', 'prompts', 'produce.md'))).toBe(true);
   });
-  it('the template seed graph itself is valid (produce → selfCheck → gate → judge → scoreGate / budget)', () => {
+    it('the template seed graph itself is valid (shared by all artifact topics: a single agent node)', () => {
     const dir = join(TOPICS_DIR, 'artifact');
     const v = iterV3.validateV3Iter(JSON.parse(readFileSync(join(dir, 'seed.iter.json'), 'utf8')), { baseDir: dir, categoryOf: iterV3.runCategoryOf });
     expect(v.errors, JSON.stringify(v.errors)).toEqual([]);
-    expect(v.iter!.iterator.graph.nodes.map((n) => n.id)).toEqual(['tries', 'produce', 'selfCheck', 'selfGate', 'judge', 'scoreGate', 'budget']);
+    expect(v.iter!.iterator.graph.nodes.map((n) => n.id)).toEqual(['produce']);
   });
 });
 
@@ -41,9 +41,9 @@ describe('seedInit', () => {
     if (!r.ok) return;
     expect([r.reused, r.name]).toEqual([false, 'ppt-seed']);
     const g = JSON.parse(readFileSync(r.graphFile, 'utf8')) as { meta: { id: string; intents: string[]; description: string }; artifact: { class: string }; iterator: { config: Record<string, unknown> } };
-    expect([g.meta.id, g.meta.intents, g.artifact.class, g.iterator.config.goal, g.iterator.config.threshold]).toEqual(['ppt-seed', ['produce a ppt'], 'ppt', 'make a 10-slide tech-talk deck', 0.6]);
-    expect(g.meta.description).toContain('Evolution goal: make a 10-slide tech-talk deck');
-    expect(g.iterator.config.topic).toBe('artifact');   // the graph remembers its own topic; graph-interp picks judge / caseSchema from it
+      expect([g.meta.id, g.meta.intents, g.artifact.class, g.iterator.config.goal]).toEqual(['ppt-seed', ['produce a ppt'], 'ppt', 'make a 10-slide tech-talk deck']);
+      expect(g.meta.description).toContain('Evolution goal: make a 10-slide tech-talk deck');
+      expect(g.iterator.config.topic).toBe('artifact');   // 图记着自己的 topic,graph-interp 据此选 judge / caseSchema
     expect(existsSync(join(r.graphDir, 'prompts', 'produce.md'))).toBe(true);
     expect(existsSync(join(r.graphDir, 'seed.iter.json'))).toBe(false);   // the template's same-named file is not kept; the main file uses the new name
     const v = iterV3.validateV3Iter(JSON.parse(readFileSync(r.graphFile, 'utf8')), { baseDir: r.graphDir, categoryOf: iterV3.runCategoryOf });
@@ -58,7 +58,7 @@ describe('seedInit', () => {
       { id: 'material', label: 'Reference material paths (optional)', kind: 'path', required: false, flag: '--material', detect: 'Absolute path on this machine; leave empty if none' },
     ]);
     expect(w.iter!.meta.role).toBeUndefined();
-    expect(w.iter!.iterator.graph.nodes.map((n) => n.id)).toEqual(['produce', 'selfCheck', 'judge']);
+    expect(w.iter!.iterator.graph.nodes.map((n) => n.id)).toEqual(['produce']);
     const e = listIters(undefined, root).find((x) => x.id === 'ppt-seed')!;
     expect([e.ok, e.loadable, e.artifactClass]).toEqual([true, true, 'ppt']);
   });
@@ -87,7 +87,7 @@ describe('seedInit', () => {
     const w = buildArtifactWrapper(tpl, { name: 'x-seed', artifact: 'doc', goal: 'g', topic: { ...topic, caseSchema: [{ id: 'briefText', label: 'Requirements', type: 'string' }, { id: 'refs', label: 'References', type: 'path', required: false }] } });
     expect(w.inputs!.map((i) => [i.id, i.flag, i.required])).toEqual([['model', '--model', false], ['briefText', '--brief-text', undefined], ['refs', '--refs', false]]);
     expect(w.artifact.class).toBe('doc');
-    expect((w.iterator as unknown as { scheduler: { loops: unknown[] } }).scheduler.loops).toEqual([{ id: 'retry', label: 'Self-check failed / reviewer rejected → redo', from: 'judge', to: 'produce', maxIter: 2 }]);
+      expect((w.iterator as unknown as { scheduler: { loops: unknown[] } }).scheduler.loops).toEqual([]);   // 单 agent 种子没有重做循环
     const r = seedInit({ topic: 'artifact', artifact: 'doc', goal: 'g', name: 'y-seed', repoRoot: root, out: 'iters/v3/custom/y' });
     expect(r.ok && r.graphFile === join(root, 'iters', 'v3', 'custom', 'y', 'y-seed.iter.json') && r.wrapperFile === join(root, 'iters', 'y-seed.iter.json')).toBe(true);
   });

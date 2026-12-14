@@ -73,7 +73,7 @@ describe('graph-interp runs one case', () => {
     expect((await runGraphInterp(ctxOf(repo, iter, [], false))).status).toBe('blocked');
     expect(existsSync(join(repo, 'archive'))).toBe(false);
   });
-  it('live: runs the seed graph (produce → self-check → in-graph judge ≥ 0.6 → done), artifacts land in outDir/artifact/, result.json / trace.json are written; the prompt renders goal and case', async () => {
+  it('live: runs the single-agent seed graph (produce → done, no self-check and no in-graph judge), artifacts land in outDir/artifact/, result.json / trace.json are written; the prompt renders goal and case', async () => {
     const { repo, iter, v3File } = setup();
     const log: string[] = [];
     const r = await runGraphInterp(ctxOf(repo, iter, ['--brief', 'make a deck about iter', '--material', '/data/refs'], true), { v3File, makeSessions: fakeSessions(log) });
@@ -82,28 +82,29 @@ describe('graph-interp runs one case', () => {
     expect(existsSync(join(outDir, 'artifact', 'deck.md'))).toBe(true);
     expect(readFileSync(join(outDir, 'artifact', 'deck.md'), 'utf8')).toContain('goal read');
     const res = JSON.parse(readFileSync(join(outDir, 'result.json'), 'utf8'));
-    expect(res).toMatchObject({ released: true, selfScore: 0.8, blockedReason: null, error: null });
-    expect(res.trace.map((t: { node: string }) => t.node)).toEqual(['produce', 'selfCheck', 'selfGate', 'judge', 'scoreGate']);
+    expect(res).toMatchObject({ released: true, selfScore: null, blockedReason: null, error: null });
+    expect(res.trace.map((t: { node: string }) => t.node)).toEqual(['produce']);
     expect(existsSync(join(outDir, 'trace.json'))).toBe(true);
     // 逐节点进度:首行 graph(顶层节点),中间 enter/exit 成对,末行 end
     const steps = readFileSync(join(outDir, 'steps.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l) as { t: string; node?: string; nodes?: Array<{ id: string }>; released?: boolean });
     expect(steps[0]!.t).toBe('graph');
-    expect(steps[0]!.nodes!.map((n) => n.id)).toEqual(['produce', 'selfCheck', 'selfGate', 'judge', 'scoreGate', 'budget']);   // 全部顶层节点(store 除外),含没走到的
-    expect(steps.filter((s) => s.t === 'enter').map((s) => s.node)).toEqual(['produce', 'selfCheck', 'selfGate', 'judge', 'scoreGate']);
-    expect(steps.filter((s) => s.t === 'exit').length).toBe(5);
+    expect(steps[0]!.nodes!.map((n) => n.id)).toEqual(['produce']);   // 全部顶层节点(store 除外),含没走到的
+    expect(steps.filter((s) => s.t === 'enter').map((s) => s.node)).toEqual(['produce']);
+    expect(steps.filter((s) => s.t === 'exit').length).toBe(1);
     expect(steps.at(-1)).toMatchObject({ t: 'end', released: true });
     expect(log[0]).toContain('进化目标');
     expect(log[0]).toContain('make a deck about iter');
     expect(log[0]).toContain('/data/refs');
-    expect(log.some((l) => l.startsWith('judge:'))).toBe(true);
-    expect(r.detail).toContain('Artifacts: ');
+    expect(log.some((l) => l.startsWith('judge:'))).toBe(false);   // 种子里没有判官节点,图内不判分
+    expect(r.detail).toContain('Artifacts:');
   });
-  it('live: lazy producer → self-check fails → retries exhausted → blocked → failed, blockedReason names the terminal; graph file missing → blocked', async () => {
+  it('live: the single-agent seed has no gate: a producer that hands over no artifact is still released (artifact quality is judged by the host evaluation); graph file missing → blocked', async () => {
     const { repo, iter } = setup();
+    const outDir = join(repo, 'archive', 'iter-runs', 'r1');
     const r = await runGraphInterp(ctxOf(repo, iter, ['--brief', 'make a deck [LAZY]'], true), { v3File: join(repo, 'iters', 'v3', 'ppt-seed', 'ppt-seed.iter.json'), makeSessions: fakeSessions([]) });
-    expect(r.status).toBe('failed');
-    expect(r.detail).toMatch(/Not released: Graph not released: escalated.*human/);
-    expect(existsSync(join(repo, 'archive', 'iter-runs', 'r1', 'artifact'))).toBe(false);
+    expect(r.status).toBe('done');
+    expect(JSON.parse(readFileSync(join(outDir, 'result.json'), 'utf8'))).toMatchObject({ released: true, blockedReason: null });
+    expect(existsSync(join(outDir, 'artifact'))).toBe(false);
     const missing = await runGraphInterp({ ...ctxOf(repo, { ...iter, meta: { ...iter.meta, id: 'ghost' } }, ['--brief', 'b'], true), outDir: join(repo, 'archive', 'iter-runs', 'r2') }, { makeSessions: fakeSessions([]) });
     expect(missing.status).toBe('blocked');
     expect(missing.detail).toMatch(/has no 0\.3 graph file/);
@@ -124,10 +125,10 @@ describe('graph-interp runs one case', () => {
     const raw0 = JSON.parse(readFileSync(v3File, 'utf8')) as { iterator: { config: Record<string, unknown> } };
     writeFileSync(img, JSON.stringify({ ...raw0, iterator: { ...raw0.iterator, config: { ...raw0.iterator.config, goal: 'g', topic: 'image' } } }));
     const r2 = await runGraphInterp({ ...ctxOf(repo, { ...iter, meta: { ...iter.meta, id: 'ghost' } }, ['--brief', 'b'], true), outDir: join(repo, 'archive', 'iter-runs', 'r3') }, { v3File: img, makeSessions: fakeSessions([]) });
-    // image topic 已入库 → 用它的 caseSchema / judge.md 跑通(图内判官 0.8 过门)
+    // image topic 已入库 → 用它的 caseSchema 跑通(种子里没有判官节点,图内不判分)
     expect(r2.status).toBe('done');
-    const rs = JSON.parse(readFileSync(join(repo, 'archive', 'iter-runs', 'r3', 'result.json'), 'utf8')) as { selfScore: number };
-    expect(rs.selfScore).toBe(0.8);
+    const rs = JSON.parse(readFileSync(join(repo, 'archive', 'iter-runs', 'r3', 'result.json'), 'utf8')) as { selfScore: number | null; released: boolean };
+    expect([rs.selfScore, rs.released]).toEqual([null, true]);
   });
   it('strategy entry: strategy.run(ctx) matches runGraphInterp; supports is null for artifact classes', async () => {
     const { repo, iter } = setup();

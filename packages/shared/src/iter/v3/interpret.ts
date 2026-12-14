@@ -61,6 +61,9 @@ interface XScope extends Scope { stores: Record<string, StoreHandle>; path: stri
 const routeDesc = (r: V3Route): string =>
   typeof r === 'string' ? r : 'to' in r ? `to:${r.to}` : 'return' in r ? `return:${r.return.status ?? ''}` : `escalate:${r.escalate}`;
 
+/** 环境故障(带 fatal = true 的异常,如 StorageExceededError):执行器不把它转成「节点出错」,而是原样抛出,整个运行以异常结束。 */
+export const isFatalInfra = (e: unknown): boolean => !!e && typeof e === 'object' && (e as { fatal?: unknown }).fatal === true;
+
 const mergePolicy = (a: V3Policy | undefined, b: V3Policy | undefined): V3Policy | undefined => {
   if (!a) return b; if (!b) return a;
   return { resilience: { ...(a.resilience ?? {}), ...(b.resilience ?? {}),
@@ -165,6 +168,7 @@ async function runGraphInner(opts: RunOptions3): Promise<RunResult3> {
       const out = await r.run(inputs, ctxFor(sc, path, n, n.config ?? {}, eff));
       return { status: 'ok', ...out };
     } catch (e) {
+      if (isFatalInfra(e)) throw e;   // 环境故障(如存储不足):不让运行带着残缺结果继续
       return { status: 'error', error: String((e as Error)?.message ?? e).slice(0, 500) };   // 约定 3
     }
   };
@@ -297,6 +301,7 @@ async function runGraphInner(opts: RunOptions3): Promise<RunResult3> {
           try {
             routeKey = await evalCheck(n, sc, path);
           } catch (e) {
+            if (isFatalInfra(e)) throw e;
             return { kind: 'return', terminal: path, status: 'error', set: { error: String((e as Error).message) } };
           }
           route = n.on[routeKey];
