@@ -7,7 +7,7 @@
 
 ![Overview: a parent iter, the evolver iter that derives it, and the derived iter, all run by one runtime](docs/figures/overview.png)
 
-> The two papers describing the format, the runtime and the evolver will be linked here once they are on arXiv.
+> Two papers describe this work: the format and the runtime (Assayer) and the evolution algorithm (Touchstone). Both are submitted to arXiv; the links will be filled in once they are announced. See [Citation](#citation).
 
 ## What is in the box
 
@@ -156,7 +156,31 @@ docs/                     format, runtime, evolver, datasets
 
 ## Citation
 
-Citation entries will be added once the papers are on arXiv.
+If you use this repository, cite one of the two papers below, whichever is closer to what you use. Both are submitted to arXiv; the arXiv identifiers and links will be added here once the papers are announced.
+
+**The format and the runtime (this repository)**
+
+Jiawen Song, Yinxia Hong, and Zhengxin Luo. *Assayer: A Self-Applicable Graph Format for Evolving Multi-Agent Systems*. arXiv preprint, 2026.
+
+**The evolution algorithm**
+
+Jiawen Song, Yinxia Hong, and Zhengxin Luo. *Touchstone: An Objective-Agnostic Evolution Algorithm for Multi-Agent Systems Expressed as Graphs*. arXiv preprint, 2026.
+
+```bibtex
+@misc{assayer2026,
+  title         = {Assayer: A Self-Applicable Graph Format for Evolving Multi-Agent Systems},
+  author        = {Song, Jiawen and Hong, Yinxia and Luo, Zhengxin},
+  year          = {2026},
+  howpublished  = {arXiv preprint}
+}
+
+@misc{touchstone2026,
+  title         = {Touchstone: An Objective-Agnostic Evolution Algorithm for Multi-Agent Systems Expressed as Graphs},
+  author        = {Song, Jiawen and Hong, Yinxia and Luo, Zhengxin},
+  year          = {2026},
+  howpublished  = {arXiv preprint}
+}
+```
 
 ## License
 
