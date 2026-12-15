@@ -1,6 +1,7 @@
 // 图片缩略图与灯箱(image-preview-console):ChatGPT 网页式的克制呈现——
 // 缩略图圆角、不描边、hover 轻微提亮,文件名小字在下方;点开是深色遮罩的大图,居中、适应窗口,
 // 可切「原图」(100% 缩放,可滚动),Esc / 点遮罩关闭;传了一组图片时 ← / → 切换。
+import { tr } from '../i18n';
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import { IconClose, IconDownload } from './icons';
 
@@ -11,14 +12,14 @@ export function ImageThumb({ src, alt, caption, onClick, download }: ThumbProps)
     const [failed, setFailed] = useState(false);
     return (
         <div className="thumb">
-            <button type="button" className="thumb-btn" onClick={onClick} disabled={failed} title={alt} aria-label={failed ? alt : `View ${alt}`}>
+            <button type="button" className="thumb-btn" onClick={onClick} disabled={failed} title={alt} aria-label={failed ? alt : tr('View {0}', alt)}>
                 {failed
-                    ? <span className="thumb-fallback"><span className="thumb-name">{alt}</span><span className="note">Preview unavailable</span></span>
+                    ? <span className="thumb-fallback"><span className="thumb-name">{alt}</span><span className="note">{tr('Preview unavailable')}</span></span>
                     : <img src={src} alt={alt} loading="lazy" onError={() => setFailed(true)} />}
             </button>
             <span className="thumb-cap" title={alt}>
                 {caption ?? alt}
-                {failed && download ? <> · <a className="link-btn" href={download}>Download</a></> : null}
+                {failed && download ? <> · <a className="link-btn" href={download}>{tr('Download')}</a></> : null}
             </span>
         </div>
     );
@@ -81,17 +82,17 @@ export function Lightbox({ src: src0, alt: alt0, sub: sub0, onClose, items, inde
             <div className="lightbox-bar" onClick={(e) => e.stopPropagation()}>
                 {many ? (
                     <>
-                        <button type="button" className="btn ghost small" onClick={() => go(-1)} disabled={index <= 0} title="Previous image (←)" aria-label="Previous image">‹</button>
+                        <button type="button" className="btn ghost small" onClick={() => go(-1)} disabled={index <= 0} title={tr('Previous image (←)')} aria-label={tr('Previous image')}>‹</button>
                         <span className="pagedoc-pos">{index + 1} / {items.length}</span>
-                        <button type="button" className="btn ghost small" onClick={() => go(1)} disabled={index >= items.length - 1} title="Next image (→)" aria-label="Next image">›</button>
+                        <button type="button" className="btn ghost small" onClick={() => go(1)} disabled={index >= items.length - 1} title={tr('Next image (→)')} aria-label={tr('Next image')}>›</button>
                     </>
                 ) : null}
                 <span className="lightbox-title" title={alt}>{alt}</span>
                 {natural ? <span className="lightbox-dim">{natural.w} × {natural.h}</span> : null}
-                <button type="button" className={`btn ghost small${actual ? '' : ' on'}`} onClick={() => setActual(false)} title="Fit to window">Fit</button>
-                <button type="button" className={`btn ghost small${actual ? ' on' : ''}`} onClick={() => setActual(true)} title="Show at original pixels (scrollable)">Source image</button>
-                <a className="icon-btn" href={src} download={alt} title="Download" aria-label="Download"><IconDownload /></a>
-                <button type="button" className="icon-btn" onClick={onClose} title="Close (Esc)" aria-label="Close"><IconClose /></button>
+                <button type="button" className={`btn ghost small${actual ? '' : ' on'}`} onClick={() => setActual(false)} title={tr('Fit to window')}>{tr('Fit')}</button>
+                <button type="button" className={`btn ghost small${actual ? ' on' : ''}`} onClick={() => setActual(true)} title={tr('Show at original pixels (scrollable)')}>{tr('Source image')}</button>
+                <a className="icon-btn" href={src} download={alt} title={tr('Download')} aria-label={tr('Download')}><IconDownload /></a>
+                <button type="button" className="icon-btn" onClick={onClose} title={tr('Close (Esc)')} aria-label={tr('Close')}><IconClose /></button>
             </div>
             <div className={`lightbox-stage${actual ? ' actual' : ''}`} onClick={(e) => e.stopPropagation()}>
                 <img key={src} src={src} alt={alt} onLoad={(e) => setNatural({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })} />

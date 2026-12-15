@@ -1,4 +1,5 @@
 // 日志终端:贴底跟随,用户往上翻过就不强制贴底。
+import { tr } from '../i18n';
 import { useEffect, useRef } from 'react';
 
 export function LogView({ text, maxHeight = 360 }: { text: string; maxHeight?: number }): JSX.Element {
@@ -18,7 +19,7 @@ export function LogView({ text, maxHeight = 360 }: { text: string; maxHeight?: n
 
     return (
         <div className="log" ref={ref} onScroll={onScroll} style={{ maxHeight }}>
-            {text || '(No logs yet)'}
+            {text || tr('(No logs yet)')}
         </div>
     );
 }

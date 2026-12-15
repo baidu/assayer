@@ -1,4 +1,5 @@
 // issue 顶部的全局 loop 进度条:五个大步骤横排,带小格的步骤(问题分析 / 修改 / 测试 / 复核)下面画分段进度。
+import { tr, translateLabel } from '../../i18n';
 import { useEffect, useRef } from 'react';
 import type { LoopStep } from '../../lib/loop';
 
@@ -19,7 +20,7 @@ export function LoopStrip({ steps }: { steps: LoopStep[] }): JSX.Element {
     const changed = (s: LoopStep): boolean => !!prev.current && prev.current[s.id] !== s.state;
     useEffect(() => { prev.current = Object.fromEntries(steps.map((s) => [s.id, s.state])); });
     return (
-        <ol className="loop-strip" aria-label="Overall loop progress">
+        <ol className="loop-strip" aria-label={tr('Overall loop progress')}>
             {steps.map((s, i) => (
                 <li
                     key={s.id} className={`loop-step ${s.state}${i > 0 && steps[i - 1]!.state === 'done' ? ' lit' : ''}${changed(s) ? ' just' : ''}`}
@@ -28,10 +29,10 @@ export function LoopStrip({ steps }: { steps: LoopStep[] }): JSX.Element {
                     {i > 0 ? <span className="loop-line" aria-hidden="true" /> : null}
                     <span className="loop-dot" aria-hidden="true">{MARK[s.state]}</span>
                     <span className="loop-text">
-                        <b>{s.label}<span className="sr-only">:{STATE_SR[s.state]}</span></b>
+                        <b>{s.label}<span className="sr-only">:{translateLabel(STATE_SR[s.state])}</span></b>
                         {s.note ? <span className="loop-note">{s.note}</span> : null}
                         {s.segs?.length ? (
-                            <span className="loop-segs" role="img" aria-label={s.segTitle ?? `${s.label} sub-stages`} title={s.segTitle}>
+                            <span className="loop-segs" role="img" aria-label={s.segTitle ?? tr('{0} sub-stages', s.label)} title={s.segTitle}>
                                 {s.segs.map((g, j) => <i key={j} className={g.state} title={g.label} aria-hidden="true" />)}
                             </span>
                         ) : null}

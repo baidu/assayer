@@ -1,3 +1,4 @@
+import { tr, iterTitle, translateLabel } from '../../i18n';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { iterApi, type EvoProgress, type IterFileEntry, type RunSteps, type RunSummary } from '../../api/iter';
 import { usePoll } from '../../api/client';
@@ -41,11 +42,11 @@ function IterFiles({ runId, running }: { runId: string; running: boolean }): JSX
   if (open) {
     return (
       <div className="stack">
-        <button type="button" className="link-btn with-ic" onClick={() => setOpen(null)}><IconBack size={14} />All artifacts</button>
+        <button type="button" className="link-btn with-ic" onClick={() => setOpen(null)}><IconBack size={14} />{tr('All artifacts')}</button>
         <div className="mono note">{open.path}{text?.truncated ? '(truncated)' : ''}</div>
         {isImage(open.path) ? <img className="fit" src={imgUrl(open.path)} alt={open.path} onClick={() => setBig({ path: open.path, at: 0 })} />
           : isPageDoc(open.path) ? <PageViewer pagesUrl={fileUrl(open.path, '&pages=1')} name={open.path.split('/').pop() ?? open.path} sub={open.path} onClose={() => setOpen(null)}
-              renderFallback={<div className="stack"><Alert tone="err">This document cannot be previewed page by page (rendering environment missing or the file is corrupted).</Alert><a className="link-btn" href={fileUrl(open.path, '')}>Download original file</a></div>} />
+              renderFallback={<div className="stack"><Alert tone="err">{tr('This document cannot be previewed page by page (rendering environment missing or the file is corrupted).')}</Alert><a className="link-btn" href={fileUrl(open.path, '')}>{tr('Download original file')}</a></div>} />
           : err ? <Alert tone="err">{err}</Alert> : !text ? <Skeleton lines={8} />
           : isDiff(open.path) ? <DiffView text={text.body} /> : <div className="file-preview"><pre>{text.body}</pre></div>}
         {big ? <Lightbox src={imgUrl(big.path)} alt={big.path.split('/').pop() ?? big.path} sub={big.path} onClose={closeBig} /> : null}
@@ -54,7 +55,7 @@ function IterFiles({ runId, running }: { runId: string; running: boolean }): JSX
   }
   if (tree.error) return <Alert tone="err">{tree.error}</Alert>;
   if (!tree.data) return <Skeleton />;
-  if (!tree.data.entries.length) return <Empty>{tree.data.outDir ? 'The artifact directory is still empty.' : 'This run has no artifact directory (dry-run only produces a plan).'}</Empty>;
+  if (!tree.data.entries.length) return <Empty>{tree.data.outDir ? tr('The artifact directory is still empty.') : tr('This run has no artifact directory (dry-run only produces a plan).')}</Empty>;
   // agent 的独立 HOME(logs/.home/:skill 图标、会话库)不列;后端 /tree 仍返回全部,对话 agent 照样看得到
   const { shown, hiddenCount } = splitRunFiles(tree.data.entries);
   // 图片(产物 compare.png 等)先以缩略图网格显示,artifact/ → input/ → 其余;点开看大图,← / → 切换
@@ -84,8 +85,8 @@ function IterFiles({ runId, running }: { runId: string; running: boolean }): JSX
           ))}
         </ul>
       ) : null}
-      {hiddenCount + (tree.data.hidden ?? 0) ? <span className="note">Hidden: {hiddenCount + (tree.data.hidden ?? 0)} files in the agent home directory (logs/.home/ etc.), caches and temp directories.</span> : null}
-      {tree.data.truncated ? <span className="note">Too many files; only the first 2000 are listed.</span> : null}
+      {hiddenCount + (tree.data.hidden ?? 0) ? <span className="note">{tr('Hidden:')} {hiddenCount + (tree.data.hidden ?? 0)} {tr('files in the agent home directory (logs/.home/ etc.), caches and temp directories.')}</span> : null}
+      {tree.data.truncated ? <span className="note">{tr('Too many files; only the first 2000 are listed.')}</span> : null}
       {big ? (
         <Lightbox src={imgUrl(big.path)} alt={big.path.split('/').pop() ?? big.path} sub={big.path} onClose={closeBig}
           items={items} index={bigIndex} onIndex={(i) => setBig({ path: imgs[i]!.path, at: i })} />
@@ -100,7 +101,7 @@ function AllFiles({ runId, running }: { runId: string; running: boolean }): JSX.
   useEffect(() => { setOpen(false); }, [runId]);
   return (
     <details className="evo-allfiles" open={open} onToggle={(e) => setOpen((e.currentTarget as HTMLDetailsElement).open)}>
-      <summary className="note">All files (per-generation eval workspaces)</summary>
+      <summary className="note">{tr('All files (per-generation eval workspaces)')}</summary>
       {open ? <IterFiles runId={runId} running={running} /> : null}
     </details>
   );
@@ -111,16 +112,16 @@ const NODE_STATE: Record<string, string> = { done: 'Done', running: 'Running', f
 
 /** 单次运行的节点时间线:每个节点的状态、用时、走的边、进了几次 */
 function StepsTimeline({ steps }: { steps: RunSteps | null }): JSX.Element {
-  if (!steps) return <Empty>This run has no per-node records (older run); only the Logs section is available.</Empty>;
+  if (!steps) return <Empty>{tr('This run has no per-node records (older run); only the Logs section is available.')}</Empty>;
   return (
     <ol className="steps-tl">
       {steps.nodes.map((n) => (
         <li key={n.id} className={`steps-tl-row ${n.state}`}>
           <span className="steps-tl-name">{n.id}</span>
-          <span className="steps-tl-state">{NODE_STATE[n.state] ?? n.state}{n.visits > 1 ? ` · entered ${n.visits} times` : ''}</span>
+          <span className="steps-tl-state">{translateLabel(NODE_STATE[n.state] ?? n.state)}{n.visits > 1 ? ' ' + tr('· entered {0} times', n.visits) : ''}</span>
           <span className="steps-tl-ms">{n.ms ? fmtElapsed(n.ms) : ''}</span>
-          {n.lastRoute ? <span className="steps-tl-route note" title="Last edge taken">→ {n.lastRoute.replace(/^to:/, '')}</span> : null}
-          {n.subs?.length ? <span className="steps-tl-subs note">Sub-steps {n.subs.filter((x) => x.state === 'done').length}/{n.subs.length}</span> : null}
+          {n.lastRoute ? <span className="steps-tl-route note" title={tr('Last edge taken')}>→ {n.lastRoute.replace(/^to:/, '')}</span> : null}
+          {n.subs?.length ? <span className="steps-tl-subs note">{tr('Sub-steps')} {n.subs.filter((x) => x.state === 'done').length}/{n.subs.length}</span> : null}
         </li>
       ))}
     </ol>
@@ -133,7 +134,7 @@ function RunVerdict({ r }: { r: RunSummary | undefined }): JSX.Element | null {
   const facts = runCardFacts(r);
   return (
     <div className={`run-verdict ${r.status === 'done' ? 'ok' : r.status === 'running' ? 'run' : 'bad'}`}>
-      <b>{({ done: 'Completed', running: 'Running', planned: 'Planned', blocked: 'Blocked', failed: 'Failed', interrupted: 'Interrupted' } as Record<string, string>)[r.status] ?? r.status}</b>
+      <b>{({ done: tr('Completed'), running: tr('Running'), planned: tr('Planned'), blocked: tr('Blocked'), failed: tr('Failed'), interrupted: tr('Interrupted') } as Record<string, string>)[r.status] ?? r.status}</b>
       {facts.length ? <span className="note"> · {facts.join(' · ')}</span> : null}
       {r.status !== 'done' && r.reason ? <div className="note bad-text">{r.reason}</div> : null}
     </div>
@@ -182,27 +183,27 @@ export function IterTab({ iter, pipelineBacked, issueId }: { iter: IterSlot; pip
     return (
       <div className="stack">
         {iter.error ? <Alert tone="err">{iter.error}</Alert> : null}
-        <Alert tone="info" title={`Loaded ${(iter.show?.nameEn || iter.show?.name || (iter.id ?? ''))} · handed off to the code pipeline`}>See the Run / Progress / Diff tabs for live progress, artifacts and diffs.</Alert>
-        <div className="panel-h">Config for this run</div>
+        <Alert tone="info" title={tr('Loaded {0} · handed off to the code pipeline', iter.show ? iterTitle(iter.show) : iter.id ?? '')}>{tr('See the Run / Progress / Diff tabs for live progress, artifacts and diffs.')}</Alert>
+        <div className="panel-h">{tr('Config for this run')}</div>
         <KV rows={defs.filter((d) => iter.values[d.id]).map((d) => [d.label, String(iter.values[d.id])] as [string, string])} />
       </div>
     );
   }
   const nav = (seg === 'result' || seg === 'process') && runs.length > 1 && idx >= 0 ? (
     <div className="run-nav">
-      <button type="button" className="btn ghost xs" disabled={idx <= 0} onClick={() => setViewRun(runs[idx - 1]!.runId === iter.runId ? null : runs[idx - 1]!.runId)} aria-label="Previous run">‹</button>
-      <span className="note">Generation {idx + 1} / {runs.length}</span>
-      <button type="button" className="btn ghost xs" disabled={idx >= runs.length - 1} onClick={() => setViewRun(runs[idx + 1]!.runId === iter.runId ? null : runs[idx + 1]!.runId)} aria-label="Next run">›</button>
-      {!latest ? <><span className="note">· run {idx + 1}{seg === 'result' ? 'Results' : 'Process'}</span><button type="button" className="link-btn" onClick={() => setViewRun(null)}>Back to latest</button></> : null}
+      <button type="button" className="btn ghost xs" disabled={idx <= 0} onClick={() => setViewRun(runs[idx - 1]!.runId === iter.runId ? null : runs[idx - 1]!.runId)} aria-label={tr('Previous run')}>‹</button>
+      <span className="note">{tr('Run')} {idx + 1} / {runs.length}</span>
+      <button type="button" className="btn ghost xs" disabled={idx >= runs.length - 1} onClick={() => setViewRun(runs[idx + 1]!.runId === iter.runId ? null : runs[idx + 1]!.runId)} aria-label={tr('Next run')}>›</button>
+      {!latest ? <><span className="note">{tr('· run')} {idx + 1} · {seg === 'result' ? tr('Results') : tr('Process')}</span><button type="button" className="link-btn" onClick={() => setViewRun(null)}>{tr('Back to latest')}</button></> : null}
     </div>
   ) : null;
   return (
     <div className="stack">
       {iter.error ? <Alert tone="err">{iter.error}</Alert> : null}
-      <Segmented label="iter page" idPrefix="iter-seg" active={seg} onChange={(id) => setPicked(id as IterSeg)} items={SEGS} />
+      <Segmented label={tr('iter page')} idPrefix="iter-seg" active={seg} onChange={(id) => setPicked(id as IterSeg)} items={SEGS.map((item) => ({ ...item, label: translateLabel(item.label) }))} />
       {nav}
       {seg === 'result' ? (
-        !shownId ? <Empty>No runs yet. Fill in the Config section and start; results will appear here when the run finishes.</Empty> : (
+        !shownId ? <Empty>{tr('No runs yet. Fill in the Config section and start; results will appear here when the run finishes.')}</Empty> : (
           <>
             <RunVerdict r={shown} />
             {iter.evolve ? <EvoPanel part="final" runId={shownId} progress={progress} running={running} loading={!progressLoaded} /> : null}
@@ -217,12 +218,12 @@ export function IterTab({ iter, pipelineBacked, issueId }: { iter: IterSlot; pip
           </>
         )
       ) : seg === 'process' ? (
-        !shownId ? <Empty>No runs yet.</Empty>
+        !shownId ? <Empty>{tr('No runs yet.')}</Empty>
           : iter.evolve ? <EvoPanel part="gens" runId={shownId} progress={progress} running={running} loading={!progressLoaded} />
             : <StepsTimeline steps={steps} />
       ) : (
         <>
-          {seg === 'log' && !latest ? <div className="note">Logs are shown for the latest run only.</div> : null}
+          {seg === 'log' && !latest ? <div className="note">{tr('Logs are shown for the latest run only.')}</div> : null}
           <RunPanel part={seg === 'log' ? 'log' : 'config'} running={iter.running} interrupted={iter.interrupted} lines={iter.stream.lines} result={iter.stream.result} code={iter.stream.code}
             onRun={(o) => void iter.run(o)} onStop={() => void iter.stop()} onResume={() => void iter.resume()}
             inputs={iter.show?.inputs} values={iter.values} onValue={iter.setValue} pipelineMsg={iter.pipelineMsg} role={iter.show?.role ?? 'use'} budget={iter.progress?.budget}

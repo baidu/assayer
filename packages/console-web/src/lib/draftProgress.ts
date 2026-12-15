@@ -1,4 +1,5 @@
 // 开跑前对话(delete-session spec 二):把一个分析会话的条目流整理成右栏「进度」要的摘要。纯函数,便于单测。
+import { tr } from '../i18n';
 import type { Entry, TaskCard } from '../api/decide';
 
 export interface DraftProgress {
@@ -43,7 +44,7 @@ export function draftProgress(entries: Entry[]): DraftProgress {
     let error: string | null = null;
     for (const e of entries) {
         if (e.t === 'turn_start') { turn = e.turn; running = true; error = null; }
-        else if (e.t === 'turn_end') { running = false; error = e.ok ? null : e.error ?? 'Unknown reason'; }
+        else if (e.t === 'turn_end') { running = false; error = e.ok ? null : e.error ?? tr('Unknown reason'); }
         else if (e.t === 'event' && e.kind === 'tool') totalTools++;
         else if (e.t === 'reply') { lastReplyAt = e.at; if (e.task) task = e.task; }
     }

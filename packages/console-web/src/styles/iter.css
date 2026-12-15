@@ -45,9 +45,9 @@
 
 /* SVG 图 */
 .wf-svg { display: block; }
-.wf-node-id { font-size: 12px; font-weight: 500; fill: var(--text); }
-.wf-node-sub { font-size: 11px; fill: var(--text-3); }
-.wf-edge-label { font-size: 11px; fill: var(--bad); }
+.wf-node-id { font-size: var(--fs-sm); font-weight: 500; fill: var(--text); }
+.wf-node-sub { font-size: var(--fs-xs); fill: var(--text-3); }
+.wf-edge-label { font-size: var(--fs-xs); fill: var(--bad); }
 
 .iter-strip-head .chev { color: var(--text-3); transition: transform var(--t-2) var(--ease); }
 .iter-strip-head .chev.open { transform: rotate(90deg); }
@@ -80,9 +80,9 @@
 .evo-graph { max-width: 100%; }
 .evo-fold { cursor: pointer; }
 .evo-fold:hover rect { stroke: var(--border-strong); }
-.evo-fold-text { font-size: 11px; fill: var(--text-3); }
+.evo-fold-text { font-size: var(--fs-xs); fill: var(--text-3); }
 .evo-node.removed rect { fill: var(--surface-2); }
-.evo-state { font-size: 10px; fill: var(--text-3); font-weight: 500; }
+.evo-state { font-size: var(--fs-xs); fill: var(--text-3); font-weight: 500; }
 .evo-node.changed .evo-state { fill: var(--text); }
 .evo-node.added .evo-state { fill: var(--ok-fill); }
 
@@ -91,8 +91,8 @@
 .run-group { border: 1px solid var(--border); border-radius: var(--r); padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
 .run-group-h { display: flex; align-items: center; gap: 10px; font-size: var(--fs-sm); font-weight: 500; color: var(--text-2); }
 .run-group-h .link-btn { margin-left: auto; }
-.run-filled { margin-left: 6px; padding: 0 6px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: 11px; font-weight: 500; }
-.run-vision { margin-left: 6px; padding: 0 6px; border-radius: 999px; font-size: 11px; background: var(--bg-3, #e2e8f0); color: var(--text-2); }
+.run-filled { margin-left: 6px; padding: 0 6px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: var(--fs-xs); font-weight: 500; }
+.run-vision { margin-left: 6px; padding: 0 6px; border-radius: 999px; font-size: var(--fs-xs); background: var(--bg-3, #e2e8f0); color: var(--text-2); }
 .run-vision.v-vision { background: var(--ok-soft); color: var(--ok); }
 .run-vision.v-text, .run-vision.v-unavailable { background: var(--bad-soft); color: var(--bad); }
 .run-budget { margin-left: auto; font-weight: 500; color: var(--text-2); font-size: var(--fs-sm); }
@@ -109,7 +109,7 @@
     border-radius: 50%;
     background: var(--surface-3);
     color: var(--text-3);
-    font-size: 10px;
+    font-size: var(--fs-xs);
     text-align: center;
     cursor: help;
     user-select: none;

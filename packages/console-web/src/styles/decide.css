@@ -733,7 +733,7 @@
 .chat-att-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chat-att progress { position: absolute; left: 4px; right: 4px; bottom: 1px; height: 3px; width: auto; }
 .chat-att.err { border-color: var(--bad); color: var(--bad); }
-.chat-att-x { position: absolute; top: 2px; right: 2px; border: 0; background: transparent; color: var(--text-2); cursor: pointer; font-size: 14px; line-height: 1; padding: 2px 4px; }
+.chat-att-x { position: absolute; top: 2px; right: 2px; border: 0; background: transparent; color: var(--text-2); cursor: pointer; font-size: var(--fs-base); line-height: 1; padding: 3px 5px; }
 .chat-att-x:hover { color: var(--text); }
 
 /* 对话里的 iter 运行卡片(console-polish 13) */

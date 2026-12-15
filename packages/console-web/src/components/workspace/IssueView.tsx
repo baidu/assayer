@@ -1,4 +1,5 @@
 // 中间栏 · issue 视图:标题 + 全局 loop 进度(顶部)+ 决策工位对话(问分析智能体 / 指导流水线 / 落地栏)。
+import { tr, iterTitle, useLanguage } from '../../i18n';
 import { useCallback, useEffect, useState, useMemo } from 'react';
 import { iterHint } from '../../lib/iterHint';
 import { useNavigate } from 'react-router-dom';
@@ -86,29 +87,29 @@ export function IssueView({ project, issue, repo, issueId, sid, detail, panelOpe
                 </div>
                 <div className="iv-actions">
                     <Pill tone={st.tone}>{st.label}</Pill>
-                    {d?.mod.summary.reworkRounds ? <Pill tone="mut">Rework {d.mod.summary.reworkRounds} rounds</Pill> : null}
+                    {d?.mod.summary.reworkRounds ? <Pill tone="mut">{tr('Rework')} {d.mod.summary.reworkRounds} {tr('rounds')}</Pill> : null}
                     {live ? (
-                        <Confirm prompt="Stop this round? Stages that have already produced output are kept, and you can resume later." yes="Stop" danger onConfirm={stopRun} trigger={(arm) => (
+                        <Confirm prompt={tr('Stop this round? Stages that have already produced output are kept, and you can resume later.')} yes={tr('Stop')} danger onConfirm={stopRun} trigger={(arm) => (
                             <button
                                 type="button" className="btn ghost danger small" disabled={stopping}
-                                onClick={arm} title="Stop this loop round; stages that have already produced output are kept, and you can resume later"
+                                onClick={arm} title={tr('Stop this loop round; stages that have already produced output are kept, and you can resume later')}
                             >
-                                <IconStop size={12} />{stopping ? 'Stopping…' : 'Stop'}
+                                <IconStop size={12} />{stopping ? tr('Stopping…') : tr('Stop')}
                             </button>
                         )} />
                     ) : null}
-                    {idle && !legacyHidden && !(issue.kind === 'chat' && !(d?.mod.input || d?.verdict)) ? <button type="button" className="btn ghost small" onClick={() => onOpenTab('run')}>Resume…</button> : null}
+                    {idle && !legacyHidden && !(issue.kind === 'chat' && !(d?.mod.input || d?.verdict)) ? <button type="button" className="btn ghost small" onClick={() => onOpenTab('run')}>{tr('Resume…')}</button> : null}
                     <button
                         type="button" className={`icon-btn panel-toggle${panelOpen ? ' on' : ''}`} onClick={onTogglePanel}
-                        title={panelOpen ? 'Collapse right panel' : 'Expand right panel: artifacts, files, and run status'} aria-label={panelOpen ? 'Collapse right panel' : 'Expand right panel'} aria-pressed={panelOpen}
+                        title={panelOpen ? tr('Collapse right panel') : tr('Expand right panel: artifacts, files, and run status')} aria-label={panelOpen ? tr('Collapse right panel') : tr('Expand right panel')} aria-pressed={panelOpen}
                     >
                         <IconSidebarRight open={panelOpen} size={18} />
                     </button>
                 </div>
             </header>
 
-            {stopErr ? <Alert tone="err" title="Failed to stop">{stopErr}</Alert> : null}
-            {startErr ? <Alert tone="err" title="Failed to start">{startErr}</Alert> : null}
+            {stopErr ? <Alert tone="err" title={tr('Failed to stop')}>{stopErr}</Alert> : null}
+            {startErr ? <Alert tone="err" title={tr('Failed to start')}>{startErr}</Alert> : null}
 
             {/* 载入了非流水线型 iter(如制品种子)时,旧的流水线进度卡(多半是上一轮留下的「已中断」)不再显示,只看 iter 卡 */}
             {/* detail.data === null: this build has no legacy-pipeline endpoint (repository tasks run through iters) — nothing to show */}
@@ -117,7 +118,7 @@ export function IssueView({ project, issue, repo, issueId, sid, detail, panelOpe
                     <LoopStrip steps={loopView(d, live).steps} />
                     <StatusLine d={d} status={status} live={live} phase={phase} onOpenTab={onOpenTab} onToDraft={toDraft} busy={starting} chatNoRun={issue.kind === 'chat' && !(d.mod.input || d.verdict)} />
                 </section>
-            ) : detail.error ? <Alert tone="err" title="Failed to load task">{detail.error}</Alert> : <div className="iv-progress loading"><Spinner /></div>}
+            ) : detail.error ? <Alert tone="err" title={tr('Failed to load task')}>{detail.error}</Alert> : <div className="iv-progress loading"><Spinner /></div>}
 
             {/* 上次载入着 iter、槽位还没取回:先占一条同高的位置,条带到了替换它,对话不被往下推 */}
             {!iter.id && !iter.slotLoaded && iterHint(issueId) ? <div className="iter-strip iter-strip-ph" aria-hidden="true"><div className="iter-strip-head"><span className="skel-line" style={{ width: '45%' }} /></div></div> : null}
@@ -140,28 +141,28 @@ function StatusLine({ d, status, live, phase, onOpenTab, onToDraft, busy, chatNo
     // 停在问题分析(描述不够流水线定位 / 写验收标准)→ 可以转成开跑前对话,把要做的事先聊清楚
     const canDraft = !live && !phase && d.verdict?.cause === 'analysis-failed';
     if (phase === 'triage') {
-        title = 'Checking whether the task is clear';
-        next = 'The analysis agent is reading the description and codebase. It helps you pin the task down in a chat first; when the task is clear it writes a task card.';
+        title = tr('Checking whether the task is clear');
+        next = tr('The analysis agent is reading the description and codebase. It helps you pin the task down in a chat first; when the task is clear it writes a task card.');
     } else if (phase === 'drafting') {
-        title = 'In chat · Clarify with the analysis agent what needs to be done';
-        next = t?.error ? `Could not determine this automatically (${t.error}); clarify it in the chat below before starting.`
-            : `${t?.reason || 'The description is not yet enough for the pipeline to start'}${t?.missing.length ? `. Still missing: ${t.missing.join(';')}` : ''}`;
+        title = tr('In chat · Clarify with the analysis agent what needs to be done');
+        next = t?.error ? tr('Could not determine this automatically ({0}); clarify it in the chat below before starting.', t.error)
+            : `${t?.reason || tr('The description is not yet enough for the pipeline to start')}${t?.missing.length ? tr('. Still missing: {0}', t.missing.join(';')) : ''}`;
     } else if (live) {
         // ① 还没产出时在问题分析(读描述、定位代码、写验收标准,一般 5–10 分钟),别显示成修改里的某个阶段
-        title = `Running · ${d.mod.input ? liveText(live) : 'Problem analysis'}`;
+        title = tr('Running · {0}', d.mod.input ? liveText(live) : tr('Problem analysis'));
         const ms = Date.now() - Date.parse(live.startedAt);
-        next = `${Number.isFinite(ms) ? `Ran for ${fmtDuration(ms)}.` : ''}You can ask the analysis agent about progress in the chat below at any time.`;
+        next = tr('{0}You can ask the analysis agent about progress in the chat below at any time.', Number.isFinite(ms) ? tr('Ran for {0}.', fmtDuration(ms)) : '');
     } else if (status === 'queued') {
-        title = `Queued${d.mod.summary.queuePos ? ` · position ${d.mod.summary.queuePos}` : ''}`;
-        next = 'The pipeline runs one task at a time; this one starts automatically when its turn comes.';
+        title = tr('Queued{0}', d.mod.summary.queuePos ? tr(' · position {0}', d.mod.summary.queuePos) : '');
+        next = tr('The pipeline runs one task at a time; this one starts automatically when its turn comes.');
     } else if (d.verdict?.verdict) {
         ({ title, next } = verdictText(d.verdict));
     } else if (d.mod.summary.fail) {
-        title = `Failed to start · ${d.mod.summary.fail.label}`;
+        title = tr('Failed to start · {0}', d.mod.summary.fail.label);
         next = d.mod.summary.fail.hint;
     } else {
-        title = 'Interrupted';
-        next = 'The pipeline process is no longer running; you can resume it from the "Run" tab in the right panel.';
+        title = tr('Interrupted');
+        next = tr('The pipeline process is no longer running; you can resume it from the "Run" tab in the right panel.');
     }
     // 问题分析没过门禁:把最后一次被打回的原因直接列出来(原先只有通用提示,看不出卡在哪)
     const gateLast = !live && !phase && d.verdict?.cause === 'analysis-failed' ? d.analysisGate?.attempts.slice(-1)[0] : undefined;
@@ -171,17 +172,17 @@ function StatusLine({ d, status, live, phase, onOpenTab, onToDraft, busy, chatNo
         <div className="iv-status">
             <div className="iv-status-text" title={d.verdict?.reason || undefined}>
                 <div className="iv-status-title">{phase === 'triage' ? <Spinner /> : null}{title}</div>
-                <div className="iv-status-detail">{gateLast ? `Problem analysis was attempted ${d.analysisGate!.attempts.length} times without passing the gate.` : next}</div>
+                <div className="iv-status-detail">{gateLast ? tr('Problem analysis was attempted {0} times without passing the gate.', d.analysisGate!.attempts.length) : next}</div>
                 {gateLast ? (
                     <ul className="iv-status-list">
                         {gateLast.problems.slice(0, 5).map((p, i) => <li key={i}><code>{p.field}</code>{p.why ? `:${p.why}` : ''}</li>)}
-                        {gateLast.problems.length > 5 ? <li className="note">{gateLast.problems.length - 5} more; see "Progress" in the right panel</li> : null}
+                        {gateLast.problems.length > 5 ? <li className="note">{gateLast.problems.length - 5} {tr('more; see "Progress" in the right panel')}</li> : null}
                     </ul>
                 ) : null}
                 {resumerNote ? <div className="iv-status-detail">{resumerNote}</div> : null}
             </div>
-            {canDraft ? <button type="button" className="btn ghost small" disabled={busy} onClick={onToDraft} title="The description is not yet enough for the pipeline to start: explore the code with the analysis agent and clarify what needs to be done, then start from the task card">Chat first to clarify the requirement</button> : null}
-            {phase || chatNoRun ? null : <button type="button" className="link-btn" onClick={() => onOpenTab('run')}>Run log</button>}
+            {canDraft ? <button type="button" className="btn ghost small" disabled={busy} onClick={onToDraft} title={tr('The description is not yet enough for the pipeline to start: explore the code with the analysis agent and clarify what needs to be done, then start from the task card')}>{tr('Chat first to clarify the requirement')}</button> : null}
+            {phase || chatNoRun ? null : <button type="button" className="link-btn" onClick={() => onOpenTab('run')}>{tr('Run log')}</button>}
         </div>
     );
 }
@@ -241,10 +242,11 @@ function Conversation({ projectId, issueId, sidParam, detail, reload, steer, pip
     // 目录对话:输入框可粘贴截图 / 拖入文件,先传到项目目录
     const upload = useCallback((f: File, onP: (x: number) => void) => uploadFile({ issueId }, f, onP), [issueId]);
     // 这个对话跑过的 iter 运行:开始 / 结束各一张卡片,按时间插进对话
-    const runName = (r: RunSummary): string => (iter.show && iter.runs.at(-1)?.runId === r.runId ? iter.show.name ?? iter.show.id : r.iter.split('/').pop()!.replace(/\.inst$/, '').replace(/\.iter\.json$/, ''));
+    const language = useLanguage();
+    const runName = (r: RunSummary): string => (iter.show && iter.runs.at(-1)?.runId === r.runId ? iterTitle(iter.show) : r.iter.split('/').pop()!.replace(/\.inst$/, '').replace(/\.iter\.json$/, ''));
     const extras = useMemo(() => runCardEvents(iter.runs).map((ev) => ({ key: ev.key, at: ev.at, node: <RunCard ev={ev} name={runName(ev.run)} /> })),
         // eslint-disable-next-line react-hooks/exhaustive-deps
-        [iter.runs, iter.show]);
+        [iter.runs, iter.show, language]);
 
     // 人点「载入 X」后回注一条会话消息,触发一轮 agent 确认并建议字段。无会话或正在跑则跳过;发送失败静默吞掉(回执是增益动作)
     // 回执里用 iter 的名字(如 Touchstone v1)而非 id(touchstone):查一下 show 拿名字,拿不到回退 id
@@ -268,7 +270,7 @@ function Conversation({ projectId, issueId, sidParam, detail, reload, steer, pip
 
     // 续跑卡片「按此续跑」:方案 + 这段对话里人说过的话(优先「指导」)直接走带诊断返工,不必再去落地栏填一遍
     const resume = useCallback(async (p: Proposal): Promise<{ ok: boolean; message: string }> => {
-        if (!session) return { ok: false, message: 'No session' };
+        if (!session) return { ok: false, message: tr('No session') };
         const said = entries.filter((e): e is Extract<Entry, { t: 'user' }> => e.t === 'user' && e.via !== 'choice');
         const guides = said.filter((e) => e.via === 'guide');
         const note = (guides.length ? guides : said).map((e) => e.text).join('\n').slice(0, 2000);
@@ -282,20 +284,20 @@ function Conversation({ projectId, issueId, sidParam, detail, reload, steer, pip
     }, [session, entries, issueId, reload, steer]);
 
     return (
-        <section className="iv-chat" aria-label="Chat agent">
+        <section className="iv-chat" aria-label={tr('Chat agent')}>
             <div className="iv-chat-head">
-                <span>Chat agent{session ? ` · ${session.agentKind}` : ''}</span>
+                <span>{tr('Chat agent')}{session ? ` · ${session.agentKind}` : ''}</span>
                 {session?.mode === 'dir' ? (
                     <button type="button" className="btn ghost xs" onClick={() => void setAccess(session.access === 'read' ? 'write' : 'read')}
-                        title={session.access === 'read' ? 'Currently read-only: the agent can only read code and run read-only commands; click to grant write access' : 'Currently writable: the agent can edit files in this directory directly; click to switch to read-only'}>
-                        {session.access === 'read' ? 'Read-only' : 'Writable'}
+                        title={session.access === 'read' ? tr('Currently read-only: the agent can only read code and run read-only commands; click to grant write access') : tr('Currently writable: the agent can edit files in this directory directly; click to switch to read-only')}>
+                        {session.access === 'read' ? tr('Read-only') : tr('Writable')}
                     </button>
                 ) : null}
-                {session ? <button type="button" className="btn ghost xs" disabled={running || starting} onClick={() => nav(`${issuePath}/s/${NEW_SID}`)}>New chat</button> : null}
+                {session ? <button type="button" className="btn ghost xs" disabled={running || starting} onClick={() => nav(`${issuePath}/s/${NEW_SID}`)}>{tr('New chat')}</button> : null}
             </div>
-            <ConnLost dropped={dropped} what="Connection to the agent" />
+            <ConnLost dropped={dropped} what={tr('Connection to the agent')} />
             {startErr ? <Alert tone="err">{startErr}</Alert> : null}
-            {sidParam && !isNew && sess.error ? <Alert tone="err" title="Failed to open session">{sess.error}</Alert> : null}
+            {sidParam && !isNew && sess.error ? <Alert tone="err" title={tr('Failed to open session')}>{sess.error}</Alert> : null}
             <Chat
                 key={session?.sid ?? (isNew ? NEW_SID : 'none')}
                 issueId={issueId} sid={session?.sid ?? null} sessionPending={!session && !sess.data && !sess.error} entries={entries} replayed={replayed} running={running} live={live} extras={extras} {...(session?.mode === 'dir' ? { upload } : {})}

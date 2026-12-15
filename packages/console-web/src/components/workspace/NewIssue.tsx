@@ -1,4 +1,5 @@
 // 在项目下新建任务:代码仓项目填 issue 链接或描述起流水线;目录项目(open-dir-project)直接开始一段目录内对话。
+import { tr } from '../../i18n';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api, REFRESH_EVENT } from '../../api/client';
@@ -60,19 +61,19 @@ function NewChat({ project }: { project: Project }): JSX.Element {
         <div className="issue-view">
             <header className="iv-head">
                 <div className="iv-title">
-                    <h1>New chat</h1>
+                    <h1>{tr('New chat')}</h1>
                     <div className="iv-sub">
                         <code title={project.dir}>{project.dir ?? dirName}</code>
                         <span>{project.codingAgent}{project.model ? ` / ${project.model}` : ''}</span>
                     </div>
                 </div>
             </header>
-            <section className="iv-chat" aria-label="Chat agent">
+            <section className="iv-chat" aria-label={tr('Chat agent')}>
                 <div className="iv-chat-head">
-                    <span>Chat agent{list?.agentKind ? ` · ${list.agentKind}` : ''}</span>
+                    <span>{tr('Chat agent')}{list?.agentKind ? ` · ${list.agentKind}` : ''}</span>
                     <button type="button" className="btn ghost xs" disabled={starting} onClick={() => setAccess(access === 'read' ? 'write' : 'read')}
-                        title={access === 'read' ? 'Currently read-only: the agent can only read code and run read-only commands; click to grant write access' : 'Currently writable: the agent can edit files in this directory directly; click to switch to read-only'}>
-                        {access === 'read' ? 'Read-only' : 'Writable'}
+                        title={access === 'read' ? tr('Currently read-only: the agent can only read code and run read-only commands; click to grant write access') : tr('Currently writable: the agent can edit files in this directory directly; click to switch to read-only')}>
+                        {access === 'read' ? tr('Read-only') : tr('Writable')}
                     </button>
                 </div>
                 <Chat
@@ -111,40 +112,40 @@ export function NewIssue({ project, onCreated }: { project: Project; onCreated: 
 
     return (
         <div className="ws-form">
-            <h1>New task</h1>
-            <p className="note">It can be a bug to fix or a new feature to build.</p>
+            <h1>{tr('New task')}</h1>
+            <p className="note">{tr('It can be a bug to fix or a new feature to build.')}</p>
             <p className="note">
-                Project <b>{project.name}</b> · coding agent {project.codingAgent}{project.model ? ` / ${project.model}` : ''} · <Link to={`/p/${encodeURIComponent(project.id)}/settings`}>Edit settings</Link>
+                {tr('Project')} <b>{project.name}</b> {tr('· coding agent')} {project.codingAgent}{project.model ? ` / ${project.model}` : ''} · <Link to={`/p/${encodeURIComponent(project.id)}/settings`}>{tr('Edit settings')}</Link>
             </p>
             {project.repos.length > 1 ? (
                 <div className="field">
-                    <label>Repository *</label>
+                    <label>{tr('Repository *')}</label>
                     <div className="choice-cards">
                         {project.repos.map((r) => (
                             <label key={r.id} className={`choice-card${repoId === r.id ? ' on' : ''}`} title={r.url}>
                                 <input type="radio" name="ni-repo" value={r.id} checked={repoId === r.id} onChange={() => setRepoId(r.id)} />
                                 <b className="mono">{shortRepo(r.url)}</b>
-                                <span className="note">{r.baseCommit ? `Baseline ${r.baseCommit}` : 'Latest on default branch'}{r.testCmd ? ` · Test ${r.testCmd}` : ''}</span>
+                                <span className="note">{r.baseCommit ? tr('Baseline {0}', r.baseCommit) : tr('Latest on default branch')}{r.testCmd ? ' ' + tr('· Test {0}', r.testCmd) : ''}</span>
                             </label>
                         ))}
                     </div>
                 </div>
             ) : (
-                <p className="note">Repository <code title={project.repos[0]?.url}>{shortRepo(project.repos[0]?.url)}</code></p>
+                <p className="note">{tr('Repository')} <code title={project.repos[0]?.url}>{shortRepo(project.repos[0]?.url)}</code></p>
             )}
             <div className="field">
-                <label htmlFor="ni-text">Issue link, or a description of the problem / feature request *</label>
+                <label htmlFor="ni-text">{tr('Issue link, or a description of the problem / feature request *')}</label>
                 <textarea
                     id="ni-text" className="big" value={text} onChange={(e) => setText(e.target.value)}
-                    placeholder={'https://github.com/jqlang/jq/issues/3458\nOr describe it directly (the first line becomes the title):\n· Bug fix: symptoms, steps to reproduce, expected behavior\n· New feature: the desired behavior, and which existing behavior must stay unchanged'}
+                    placeholder={tr('https://github.com/jqlang/jq/issues/3458\nOr describe it directly (the first line becomes the title):\n· Bug fix: symptoms, steps to reproduce, expected behavior\n· New feature: the desired behavior, and which existing behavior must stay unchanged')}
                     onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) void submit(); }}
                 />
             </div>
             {err ? <Alert tone="err">{err}</Alert> : null}
             <div className="form-actions">
-                <span className="note">Flow: Problem analysis → Modify (locate … self-test) → Test → Review → Conclusion. The pipeline runs one task at a time; tasks queue when it is busy.</span>
+                <span className="note">{tr('Flow: Problem analysis → Modify (locate … self-test) → Test → Review → Conclusion. The pipeline runs one task at a time; tasks queue when it is busy.')}</span>
                 <span className="spacer" />
-                <button type="button" className="btn" disabled={busy || !text.trim() || !repoId} onClick={() => void submit()}>{busy ? 'Submitting…' : 'Start'}</button>
+                <button type="button" className="btn" disabled={busy || !text.trim() || !repoId} onClick={() => void submit()}>{busy ? tr('Submitting…') : tr('Start')}</button>
             </div>
         </div>
     );

@@ -1,3 +1,4 @@
+import { tr, translateLabel } from '../../i18n';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { iterApi, type EvoBudget, type IterInputView, type IterRunResult, type RunLogLine } from '../../api/iter';
 
@@ -126,19 +127,19 @@ export function RunPanel({ part, running, interrupted, lines, result, code, onRu
     const isModel = MODEL_FIELDS.has(x.id);
     const m = visionOf(values[x.id] ?? '');
     // 标签只留短名,完整说明放在 ? 的悬停提示里(看不懂就问对话 agent)
-    const short = SHORT_LABEL[x.id] ?? x.label.split(/[::(（]/)[0]!.trim();
+    const short = SHORT_LABEL[x.id] ? translateLabel(SHORT_LABEL[x.id]!) : x.label.split(/[::(（]/)[0]!.trim();
     return (
       <label key={x.id} className="run-field">
         <span className="run-field-label">
           {short}{x.required && x.default === undefined ? ' *' : ''}
-          <span className="run-help" title={x.label + (x.detect ? `\nHint: ${x.detect}` : '')} aria-label={x.label}>?</span>
+          <span className="run-help" title={x.label + (x.detect ? '\n' + tr('Hint: {0}', x.detect) : '')} aria-label={x.label}>?</span>
           {isModel && values[x.id]?.trim() ? (
-            <span className={`run-vision v-${m?.vision ?? 'unknown'}`} title={m?.detail ?? (models ? 'Model name not found in probe results' : 'Not probed yet')}>
-              {models === null ? 'Vision?' : m?.vision === 'vision' ? 'Vision' : m?.vision === 'text' ? 'Text only' : m?.vision === 'unavailable' ? 'Unavailable' : 'Unknown'}
+            <span className={`run-vision v-${m?.vision ?? 'unknown'}`} title={m?.detail ?? (models ? tr('Model name not found in probe results') : tr('Not probed yet'))}>
+              {models === null ? tr('Vision?') : m?.vision === 'vision' ? tr('Vision') : m?.vision === 'text' ? tr('Text only') : m?.vision === 'unavailable' ? tr('Unavailable') : tr('Unknown')}
             </span>
           ) : null}
         </span>
-        <input value={values[x.id] ?? ''} placeholder={x.detect ? `e.g. ${x.detect.length > 48 ? x.detect.slice(0, 48) + '…' : x.detect}` : (x.default !== undefined ? `Default ${x.default}` : '')}
+        <input value={values[x.id] ?? ''} placeholder={x.detect ? tr('e.g. {0}', x.detect.length > 48 ? x.detect.slice(0, 48) + '…' : x.detect) : (x.default !== undefined ? tr('Default {0}', x.default) : '')}
           disabled={running} onChange={(e) => onValue?.(x.id, e.target.value)} />
       </label>
     );
@@ -147,7 +148,7 @@ export function RunPanel({ part, running, interrupted, lines, result, code, onRu
   if (part === 'log') {
     return (
       <pre className="run-log">
-        {lines.length === 0 ? (running ? 'Waiting for subprocess output…' : '(no run yet)') : lines.map((l, i) => (
+        {lines.length === 0 ? (running ? tr('Waiting for subprocess output…') : tr('(no run yet)')) : lines.map((l, i) => (
           <span key={i} className={l.stream === 'err' ? 'run-ln-err' : undefined}>{l.text}{'\n'}</span>
         ))}
       </pre>
@@ -155,7 +156,7 @@ export function RunPanel({ part, running, interrupted, lines, result, code, onRu
   }
   return (
     <div className="run-panel">
-      {hasInputs && filledByChat?.size ? <div className="note run-filled-note">The following {filledByChat.size} fields are filled in by the agent in the chat; all of them can be edited directly</div> : null}
+      {hasInputs && filledByChat?.size ? <div className="note run-filled-note">{tr('The agent filled in {0} fields. You can edit any of them.', filledByChat.size)}</div> : null}
       {hasInputs ? (
         evolve ? (
           <div className="run-groups">
@@ -165,9 +166,9 @@ export function RunPanel({ part, running, interrupted, lines, result, code, onRu
               return (
                 <section key={g.id} className="run-group">
                   <div className="run-group-h">
-                    {g.label}
+                    {translateLabel(g.label)}
                     {g.id === 'model' ? (
-                      <button type="button" className="link-btn note" disabled={probing || running} onClick={() => void probe()}>{probing ? 'Probing…' : models ? 'Re-probe vision support' : 'Probe vision support'}</button>
+                      <button type="button" className="link-btn note" disabled={probing || running} onClick={() => void probe()}>{probing ? tr('Probing…') : models ? tr('Re-probe vision support') : tr('Probe vision support')}</button>
                     ) : null}
                   </div>
                   {primary.map(field)}
@@ -176,8 +177,8 @@ export function RunPanel({ part, running, interrupted, lines, result, code, onRu
             })}
             {/* 预算一行常驻;代数 / 并发在「更多配置」里 */}
             {est ? (
-              <div className={`run-budget-line${overBudget ? ' over' : ''}`} title={`Generations × train tasks × sessions per task (production + judge); ${estimating ? 'Estimating…' : 'dry-run estimate'}; open More settings to change generations / concurrency`}>
-                Budget ≈ {est.sessions} sessions ({est.gens} generations × {est.train} cases × {est.sessionsPerCase}){overBudget ? ` · over ${est.threshold}` : ''}{estimating ? ' …' : ''}
+              <div className={`run-budget-line${overBudget ? ' over' : ''}`} title={tr('Generations × train tasks × sessions per task (production + judge); {0}; open More settings to change generations / concurrency', estimating ? tr('Estimating…') : tr('dry-run estimate'))}>
+                {tr('Budget ≈')} {est.sessions} {tr('sessions (')}{est.gens} {tr('generations ×')} {est.train} {tr('cases ×')} {est.sessionsPerCase}){overBudget ? tr(' · over {0}', est.threshold) : ''}{estimating ? ' …' : ''}
               </div>
             ) : null}
             {/* 其余字段折叠:对象类型 / 制品类 / 目标 / 划分 / ids / 代数 / 并发…;有必填没填或被拦截时自动展开 */}
@@ -187,18 +188,18 @@ export function RunPanel({ part, running, interrupted, lines, result, code, onRu
               const blockedMore = more.some((x) => missingRequired.includes(x));
               return (
                 <details className="run-more" open={moreOpen || blockedMore || (estimate ? estimate.status !== 'planned' : false)} onToggle={(e) => setMoreOpen(e.currentTarget.open)}>
-                  <summary>More settings ({more.length} items: object type / splits / generations / concurrency…){blockedMore ? ' · required fields missing' : ''}</summary>
+                  <summary>{tr('More settings ({0} items, including data splits, generations and concurrency)', more.length)}{blockedMore ? ' ' + tr('· required fields missing') : ''}</summary>
                   <div className="run-fields">{more.map(field)}</div>
                 </details>
               );
             })()}
-            {probeErr ? <div className="note iter-err inline">Vision probe failed: {probeErr}</div> : null}
-            {estErr ? <div className="note iter-err inline">Budget estimate failed: {estErr}</div> : null}
-            {estimate && estimate.status !== 'planned' ? <div className="note iter-err inline">{estimate.detail ?? 'The current config will be blocked'}</div> : null}
+            {probeErr ? <div className="note iter-err inline">{tr('Vision probe failed:')} {probeErr}</div> : null}
+            {estErr ? <div className="note iter-err inline">{tr('Budget estimate failed:')} {estErr}</div> : null}
+            {estimate && estimate.status !== 'planned' ? <div className="note iter-err inline">{estimate.detail ?? tr('The current config will be blocked')}</div> : null}
             {overBudget ? (
               <label className="run-check run-confirm">
                 <input type="checkbox" checked={confirmed} disabled={running} onChange={(e) => setConfirmed(e.target.checked)} />
-                Estimated budget: {est!.sessions} sessions exceed {est!.threshold}; I confirm, run it
+                {tr('Estimated budget:')} {est!.sessions} {tr('sessions exceed')} {est!.threshold}{tr('; I confirm, run it')}
               </label>
             ) : null}
           </div>
@@ -206,32 +207,32 @@ export function RunPanel({ part, running, interrupted, lines, result, code, onRu
           <div className="run-fields">{(inputs ?? []).filter((x) => !artifactTopic || !CODE_ONLY_FIELDS.has(x.id)).map(field)}</div>
         )
       ) : null}
-      {pipelineMsg ? <div className="run-result run-planned"><span className="run-badge">Pipeline</span>{pipelineMsg}</div> : null}
-      {evolve ? <div className="note">Once started, the evolver runs for real: proposals over multiple generations → evaluation → selection, taking hours; artifacts are in archive/iter-runs/evo-*/, and the generation bar above lights up generation by generation. Budget estimate = generations × train cases × 2 sessions per case (production + judge){est ? `; this run ≈ ${est.sessions} sessions` : ', shown once the required fields are filled'}</div> : null}
+      {pipelineMsg ? <div className="run-result run-planned"><span className="run-badge">{tr('Pipeline')}</span>{pipelineMsg}</div> : null}
+      {evolve ? <div className="note">{tr('Once started, the evolver runs for real: proposals over multiple generations → evaluation → selection, taking hours; artifacts are in archive/iter-runs/evo-*/, and the generation bar above lights up generation by generation. Budget estimate = generations × train cases × 2 sessions per case (production + judge)')}{est ? tr('; this run ≈ {0} sessions', est.sessions) : tr(', shown once the required fields are filled')}</div> : null}
       {/* 技术细节收进「高级」:未受治理开关、任务参数、退出码、将执行的命令 */}
       {!evolve || !hasInputs || code != null || result?.plan ? (
         <details className="run-adv">
-          <summary>Advanced</summary>
-          {evolve ? null : <label className="run-check" title="allowUngoverned"><input type="checkbox" checked={ung} onChange={(e) => setUng(e.target.checked)} disabled={running} /> Allow ungoverned runs (needed for research iters to actually run)</label>}
+          <summary>{tr('Advanced')}</summary>
+          {evolve ? null : <label className="run-check" title="allowUngoverned"><input type="checkbox" checked={ung} onChange={(e) => setUng(e.target.checked)} disabled={running} /> {tr('Allow ungoverned runs (needed for research iters to actually run)')}</label>}
           {hasInputs ? null : (
-            <input className="run-args" placeholder="Task arguments (after --, space-separated, optional)" value={args} onChange={(e) => setArgs(e.target.value)} disabled={running} />
+            <input className="run-args" placeholder={tr('Task arguments (after --, space-separated, optional)')} value={args} onChange={(e) => setArgs(e.target.value)} disabled={running} />
           )}
-          {code != null ? <div className="note">Process exit code {code}{result?.ungoverned ? ' · ungoverned (research)' : ''}</div> : null}
-          {result?.plan ? <pre className="run-plan">{`Will run:\n  ${result.plan.cmd} ${result.plan.args.join(' ')}\n  cwd=${result.plan.cwd}`}</pre> : null}
+          {code != null ? <div className="note">{tr('Process exit code')} {code}{result?.ungoverned ? tr(' · ungoverned (research)') : ''}</div> : null}
+          {result?.plan ? <pre className="run-plan">{tr('Will run:\n  {0} {1}\n  cwd={2}', result.plan.cmd, result.plan.args.join(' '), result.plan.cwd)}</pre> : null}
         </details>
       ) : null}
       <div className="run-actions">
         <button type="button" className="run-btn" onClick={start} disabled={running || missingRequired.length > 0 || (evolve && overBudget && !confirmed)}
-          title={missingRequired.length ? `Missing required: ${missingRequired.map((x) => x.label).join(';')}` : overBudget && !confirmed ? 'Budget exceeds the threshold; tick to confirm first' : undefined}>
-          {running ? (evolve ? 'Evolving…' : 'Running…') : missingRequired.length ? `Missing required fields (${missingRequired.length})` : evolve ? (overBudget && !confirmed ? 'Confirm budget first' : 'Start evolution') : 'Start iter'}
+          title={missingRequired.length ? tr('Missing required: {0}', missingRequired.map((x) => x.label).join(';')) : overBudget && !confirmed ? tr('Budget exceeds the threshold; tick to confirm first') : undefined}>
+          {running ? (evolve ? tr('Evolving…') : tr('Running…')) : missingRequired.length ? tr('Missing required fields ({0})', missingRequired.length) : evolve ? (overBudget && !confirmed ? tr('Confirm budget first') : tr('Start evolution')) : tr('Start iter')}
         </button>
-        {running ? <button type="button" className="run-btn ghost" onClick={onStop}>Stop</button> : null}
-        {interrupted && !running ? <button type="button" className="run-btn ghost" onClick={onResume}>Resume</button> : null}
+        {running ? <button type="button" className="run-btn ghost" onClick={onStop}>{tr('Stop')}</button> : null}
+        {interrupted && !running ? <button type="button" className="run-btn ghost" onClick={onResume}>{tr('Resume')}</button> : null}
       </div>
 
       {result ? (
         <div className={`run-result run-${result.status}`}>
-          <span className="run-badge">{STATUS_LABEL[result.status] ?? result.status}</span>
+          <span className="run-badge">{translateLabel(STATUS_LABEL[result.status] ?? result.status)}</span>
           {result.detail ? <pre className="run-detail">{result.detail}</pre> : null}
         </div>
       ) : null}

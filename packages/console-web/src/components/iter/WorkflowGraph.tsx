@@ -1,3 +1,4 @@
+import { tr } from '../../i18n';
 import { useMemo } from 'react';
 import type { GraphView, GraphViewEdge } from '../../api/iter';
 
@@ -38,7 +39,7 @@ export function WorkflowGraph({ graph, activeId, terminal }: Props): JSX.Element
   const failRed = terminal === 'failed' || terminal === 'blocked';
 
   return (
-    <svg className="wf-svg" width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="img" aria-label="iter workflow graph">
+    <svg className="wf-svg" width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={tr('iter workflow graph')}>
       <defs>
         <marker id="wf-arr" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto">
           <path d="M0,0 L8,3 L0,6 Z" fill="#94a3b8" />
@@ -76,7 +77,7 @@ export function WorkflowGraph({ graph, activeId, terminal }: Props): JSX.Element
         return (
           <g key={id}>
             <rect className={`wf-node${active ? ' wf-active' : ''}`} x={X} y={yTop(i)} width={w} height={BH} rx={10}
-              fill={pseudo ? '#f8fafc' : '#fff'} stroke={stroke} strokeWidth={sw} strokeDasharray={pseudo ? '4 3' : undefined} />
+              fill={pseudo ? 'var(--surface-2)' : 'var(--surface)'} stroke={stroke} strokeWidth={sw} strokeDasharray={pseudo ? '4 3' : undefined} />
             {!pseudo ? <rect x={X} y={yTop(i)} width={6} height={BH} rx={3} fill={color} /> : null}
             <text className="wf-node-id" x={X + 16} y={yTop(i) + 22}>{id}</text>
             {!pseudo ? <text className="wf-node-sub" x={X + 16} y={yTop(i) + 40}>{node?.kind}{role ? ` · ${role}` : ''}</text> : null}

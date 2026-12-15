@@ -1,4 +1,5 @@
 // issue 全局 loop 的进度:问题分析 → 修改(② 七个阶段)→ 测试 → 复核 → 结论。纯函数,便于单测。
+import { tr } from '../i18n';
 import type { LiveInfo } from '../api/decide';
 import type { IssueDetail, PhaseProgress, StageRow } from '../api/types';
 import { MOD_STAGES, REVIEW_STATUS, TEST_STATUS, stageLabel, statusOf } from './status';
@@ -17,7 +18,7 @@ const REVIEW_BAD = new Set(['rework', 'escalate']);
 export function loopView(d: IssueDetail, live: LiveInfo | null): { steps: LoopStep[]; mod: ModProgress } {
     // 开跑前(判断中 / 对话中):流水线这一轮还没开始,之前停在问题分析的旧结论也不算
     if (!live && d.draft && d.draft.state !== 'started') {
-        const ids: Array<[StepId, string]> = [['analysis', 'Analyze issue'], ['modify', 'Modify'], ['test', 'Test'], ['review', 'Review'], ['result', 'Verdict']];
+        const ids: Array<[StepId, string]> = [['analysis', tr('Analyze issue')], ['modify', tr('Modify')], ['test', tr('Test')], ['review', tr('Review')], ['result', tr('Verdict')]];
         return { steps: ids.map(([id, label]) => ({ id, label, state: 'pending' as const, note: '' })), mod: { done: 0, total: MOD_STAGES.length, current: null, failed: null } };
     }
     const s = d.mod.summary;
@@ -31,27 +32,27 @@ export function loopView(d: IssueDetail, live: LiveInfo | null): { steps: LoopSt
     // 不再用 steer.live.stage 判断:那是另一条 5s 轮询,和详情/右栏不同步时会显示成上一个阶段。
     const modRunning = !!live && !!d.mod.input && !s.hasOpt;
     const raw: Array<{ id: StepId; label: string; state: StepState | null; note: string }> = [
-        { id: 'analysis', label: 'Analyze issue', state: d.mod.input ? 'done' : null, note: '' },
+        { id: 'analysis', label: tr('Analyze issue'), state: d.mod.input ? 'done' : null, note: '' },
         {
-            id: 'modify', label: 'Modify',
+            id: 'modify', label: tr('Modify'),
             state: s.hasOpt ? (modFailed ? 'failed' : 'done') : null,
-            note: modFailed && !modRunning ? (failedStage ? `Broke at ${stageLabel(failedStage)}` : 'Handed to human') : s.diffLines ? `${s.diffLines} lines changed` : '',
+            note: modFailed && !modRunning ? (failedStage ? tr('Broke at {0}', stageLabel(failedStage)) : tr('Handed to human')) : s.diffLines ? tr('{0} lines changed', s.diffLines) : '',
         },
         {
-            id: 'test', label: 'Test',
+            id: 'test', label: tr('Test'),
             // partial 是「有跳过/降级/消费」的告警,不是硬失败;按失败画会把它后面的复核/结论一起遮掉
             state: d.test.report ? (d.test.status === 'passed' || d.test.status === 'partial' ? 'done' : d.test.status === 'failed' ? 'failed' : null) : null,
             note: d.test.report ? statusOf(TEST_STATUS, d.test.status).label : '',
         },
         {
-            id: 'review', label: 'Review',
+            id: 'review', label: tr('Review'),
             state: d.review.report ? (REVIEW_OK.has(d.review.status) ? 'done' : REVIEW_BAD.has(d.review.status) ? 'failed' : null) : null,
             note: d.review.report ? statusOf(REVIEW_STATUS, d.review.status).label : '',
         },
         {
-            id: 'result', label: 'Verdict',
+            id: 'result', label: tr('Verdict'),
             state: d.verdict?.verdict === 'fixed' ? 'done' : d.verdict?.verdict ? 'failed' : null,
-            note: d.verdict?.verdict === 'fixed' ? 'Fixed' : d.verdict?.verdict ? 'Handed to human' : '',
+            note: d.verdict?.verdict === 'fixed' ? tr('Fixed') : d.verdict?.verdict ? tr('Handed to human') : '',
         },
     ];
     // 第一个没完成的步骤是「当前」:在跑就是 running;已收尾(有结论)就是停在这里;之后的产物是上一轮的,一律按未开始显示。
@@ -70,7 +71,7 @@ export function loopView(d: IssueDetail, live: LiveInfo | null): { steps: LoopSt
     });
     // 停在中间时,结论跟着显示交人工,但只作连带标记,不再画成第二个失败点
     const result = steps[steps.length - 1]!;
-    if (verdict !== 'fixed' && stopped && open >= 0 && open < steps.length - 1) Object.assign(result, { state: 'stopped', note: 'Handed to human' });
+    if (verdict !== 'fixed' && stopped && open >= 0 && open < steps.length - 1) Object.assign(result, { state: 'stopped', note: tr('Handed to human') });
 
     const modStep = steps[1]!;
     // ② 的当前阶段从详情里的 reachedStage 推(已产出的下一个),和右栏「进度」用同一份数据 ——
@@ -89,7 +90,7 @@ export function loopView(d: IssueDetail, live: LiveInfo | null): { steps: LoopSt
     const mod = { done, total: MOD_STAGES.length, current, failed: modStep.state === 'failed' ? failedStage : null };
     if (modStep.state !== 'pending') {
         modStep.segs = MOD_STAGES.map((k, j) => ({ label: stageLabel(k), state: k === mod.failed ? 'failed' as const : k === current ? 'running' as const : j < done ? 'done' as const : '' as const }));
-        modStep.segTitle = `Modify: ${done}/${MOD_STAGES.length} stages done${current ? `, currently ${stageLabel(current)}` : ''}${mod.failed ? `, broke at ${stageLabel(mod.failed)}` : ''}`;
+        modStep.segTitle = tr('Modify: {0}/{1} stages done{2}{3}', done, MOD_STAGES.length, current ? tr(', currently {0}', stageLabel(current)) : '', mod.failed ? tr(', broke at {0}', stageLabel(mod.failed)) : '');
     }
     // ① ③ ④ 的小格来自服务端按本轮日志整理的 phases
     const byId: Partial<Record<StepId, PhaseProgress | null | undefined>> = { analysis: d.phases?.analysis, test: d.phases?.test, review: d.phases?.review };
@@ -115,7 +116,10 @@ function applyPhase(st: LoopStep, p: PhaseProgress): void {
     }));
     const curLabel = cur >= 0 ? p.labels[cur]! : '';
     const curText = p.note && st.state === 'running' ? (p.note.startsWith(curLabel) ? p.note : `${curLabel} · ${p.note}`) : curLabel;
-    st.segTitle = `${st.label} done ${done}/${n}${curLabel && st.state !== 'done' ? `,${st.state === 'failed' ? 'broke at' : 'current'} ${curText}` : ''}`;
+    const position = curLabel && st.state !== 'done'
+        ? st.state === 'failed' ? tr(', broke at {0}', curText) : tr(', currently {0}', curText)
+        : '';
+    st.segTitle = tr('{0} done {1}/{2}{3}', st.label, done, n, position);
     if (st.state === 'running' && curLabel) st.note = curText;
 }
 
@@ -156,7 +160,7 @@ export function progressLive(d: IssueDetail, live: LiveInfo | null): ProgressLiv
     // 当前这一行的补充说明:实跑了多久、时长检查的结论(服务端按日志给)
     const ml = d.phases?.modifier;
     const liveNote = ml && ml.current === at
-      ? [ml.note, ml.since ? `${Math.max(1, Math.round((Date.now() - ml.since) / 60000))} min elapsed` : ''].filter(Boolean).join(' · ') : '';
+      ? [ml.note, ml.since ? tr('{0} min elapsed', Math.max(1, Math.round((Date.now() - ml.since) / 60000))) : ''].filter(Boolean).join(' · ') : '';
     let after = at === null;
     const modRows = d.modRows.map((r): StageRow => {
         if (r.key === 'rework') return r;
@@ -165,7 +169,7 @@ export function progressLive(d: IssueDetail, live: LiveInfo | null): ProgressLiv
             return { ...r, state: 'running', badgeText: undefined, badgeCls: undefined, ...(liveNote ? { note: `${liveNote}${r.note ? ` — ${r.note}` : ''}` } : {}) };
         }
         if (!after || r.state === 'pending') return r;
-        return { ...r, state: 'pending', badgeText: 'Previous round', badgeCls: 'mut' };
+        return { ...r, state: 'pending', badgeText: tr('Previous round'), badgeCls: 'mut' };
     });
     return { modRows, test, review };
 }

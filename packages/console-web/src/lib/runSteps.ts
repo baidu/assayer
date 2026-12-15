@@ -1,3 +1,4 @@
+import { translateLabel } from '../i18n';
 // 单次运行逐节点进度 → 对话区上方步骤条(LoopStrip)。纯函数,便于单测。
 import type { RunSteps } from '../api/iter';
 import type { LoopStep } from './loop';
@@ -10,6 +11,6 @@ export function runStepsToLoop(s: RunSteps): LoopStep[] {
     id: n.id as LoopStep['id'],
     label: n.id,
     state: n.state,
-    note: [KIND_TEXT[n.kind] ?? n.kind, n.visits > 1 ? `×${n.visits}` : ''].filter(Boolean).join(' · '),
+    note: [translateLabel(KIND_TEXT[n.kind] ?? n.kind), n.visits > 1 ? `×${n.visits}` : ''].filter(Boolean).join(' · '),
   }));
 }

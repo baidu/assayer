@@ -146,14 +146,11 @@ details[open] > .sum > .chev {
     align-items: center;
     justify-content: center;
     gap: 6px;
-    height: 32px;
-    padding: 0 14px;
+    min-height: 2.5rem;
+    padding: 0.4rem 1rem;
     font: inherit;
-    font-family: var(--mono);
-    font-size: var(--fs-sm);
+    font-size: var(--fs-md);
     font-weight: 500;
-    letter-spacing: var(--track-mono);
-    text-transform: uppercase;
     color: var(--text-inv);
     background: var(--primary);
     border: 1px solid var(--primary);
@@ -177,14 +174,14 @@ details[open] > .sum > .chev {
 }
 
 .btn.small {
-    height: 28px;
-    padding: 0 12px;
+    min-height: 2rem;
+    padding: 0.2rem 0.75rem;
     font-size: var(--fs-sm);
 }
 
 .btn.xs {
-    height: 24px;
-    padding: 0 9px;
+    min-height: 1.75rem;
+    padding: 0.125rem 0.5rem;
     font-size: var(--fs-sm);
     border-radius: var(--r-ctl-in);
 }
@@ -277,12 +274,13 @@ details[open] > .sum > .chev {
 }
 
 .field > label {
-    font-size: var(--fs-sm);
+    font-size: var(--fs-md);
     font-weight: 500;
     color: var(--text-2);
 }
 
 .field .hint-text {
+    line-height: 1.65;
     font-size: var(--fs-sm);
     color: var(--text-3);
 }
@@ -305,7 +303,7 @@ textarea {
 
 input:not([type='radio']),
 select {
-    height: 32px;
+    min-height: 2.5rem;
 }
 
 /* select 自绘箭头,两套主题下外观一致 */

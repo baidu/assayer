@@ -1,6 +1,7 @@
 // 左栏:项目(一级)→ issue/对话(二级)。代码仓项目的 issue 下还有「分析会话」三级;目录项目的对话本身就是一段会话,不再展开三级。
 // 项目行可折叠,悬停出「新建」「设置」;顶部搜索(按标题过滤所有项目);对话按 今天 / 昨天 / 7 天内 / 更早 分组;
 // 对话行悬停出「重命名」「删除」;左栏可整栏收起成窄边;底部是流水线占用与主题切换。
+import { tr, setLanguage, translateLabel, useLanguage } from '../../i18n';
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { api, usePoll, REFRESH_EVENT } from '../../api/client';
@@ -12,6 +13,26 @@ import { ISSUE_STATUS, statusOf } from '../../lib/status';
 import { THEME_LABEL, useTheme } from '../../theme';
 import { Confirm } from '../ui';
 import { IconAuto, IconChevron, IconClose, IconEdit, IconMoon, IconPlus, IconSearch, IconSettings, IconSidebarLeft, IconSun } from '../icons';
+
+function LanguageSwitch({ compact = false }: { compact?: boolean }): JSX.Element {
+    const language = useLanguage();
+    if (compact) {
+        const toEnglish = language === 'zh-CN';
+        const label = toEnglish ? 'Switch to English' : '切换至中文';
+        return (
+            <button type="button" className="icon-btn lang-toggle" title={label} aria-label={label}
+                lang={toEnglish ? 'en' : 'zh-CN'} onClick={() => setLanguage(toEnglish ? 'en' : 'zh-CN')}>
+                {toEnglish ? 'EN' : '中'}
+            </button>
+        );
+    }
+    return (
+        <div className="lang-switch" role="group" aria-label={tr('Language')}>
+            <button type="button" lang="zh-CN" aria-pressed={language === 'zh-CN'} onClick={() => setLanguage('zh-CN')}>中文</button>
+            <button type="button" lang="en" aria-pressed={language === 'en'} onClick={() => setLanguage('en')}>English</button>
+        </div>
+    );
+}
 
 const FOLD_KEY = 'assayer-folded-projects';
 
@@ -35,7 +56,7 @@ function RenameInput({ initial, onSave, onDone }: { initial: string; onSave: (t:
     };
     return (
         <span className="side-rename">
-            <input ref={ref} value={v} maxLength={80} aria-label="New title" onChange={(e) => setV(e.target.value)}
+            <input ref={ref} value={v} maxLength={80} aria-label={tr('New title')} onChange={(e) => setV(e.target.value)}
                 onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void save(); } else if (e.key === 'Escape') { e.preventDefault(); onDone(); } }}
                 onBlur={() => void save()} />
             {err ? <span className="confirm-err" role="alert">{err}</span> : null}
@@ -66,10 +87,10 @@ function SessionList({ issueId, issuePath, activeSid }: { issueId: string; issue
         if (on) nav(issuePath);
     };
     return (
-        <ul className="side-sessions" aria-label="Chats with the analysis agent">
+        <ul className="side-sessions" aria-label={tr('Chats with the analysis agent')}>
             {list.map((s, idx) => {
                 const on = activeSid ? activeSid === s.sid : idx === 0;
-                const label = s.title ?? `Analysis · ${fmtTime(Date.parse(s.createdAt)).slice(5)}`;
+                const label = s.title ?? tr('Analysis · {0}', fmtTime(Date.parse(s.createdAt)).slice(5));
                 if (editing === s.sid) {
                     return (
                         <li key={s.sid} className="side-sess-row editing">
@@ -81,17 +102,17 @@ function SessionList({ issueId, issuePath, activeSid }: { issueId: string; issue
                     <li key={s.sid} className={`side-sess-row${on ? ' on' : ''}`}>
                         <Link
                             to={`${issuePath}/s/${enc(s.sid)}`} className={`side-sess${on ? ' on' : ''}`} aria-current={on ? 'page' : undefined}
-                            title={`${label}\n${fmtTime(Date.parse(s.createdAt))} started · ${s.turns} turns${s.running ? ' · Answering' : ''}`}
+                            title={`${label}\n${tr('{0} started · {1} turns{2}', fmtTime(Date.parse(s.createdAt)), s.turns, s.running ? ' ' + tr('· Answering') : '')}`}
                         >
                             <span className="side-ititle">{label}</span>
-                            {s.running ? <i className="dot run" aria-label="Answering" /> : <span className="side-time">{relTime(Date.parse(s.updatedAt))}</span>}
+                            {s.running ? <i className="dot run" aria-label={tr('Answering')} /> : <span className="side-time">{relTime(Date.parse(s.updatedAt))}</span>}
                         </Link>
                         <span className="side-row-acts">
-                            <button type="button" className="icon-btn hover-only" title="Rename" aria-label={`Rename chat ${label}`} onClick={() => setEditing(s.sid)}><IconEdit size={12} /></button>
-                            <Confirm className="side-del-confirm" yes="Delete" danger onConfirm={() => remove(s.sid, on)} trigger={(arm) => (
+                            <button type="button" className="icon-btn hover-only" title={tr('Rename')} aria-label={tr('Rename chat {0}', label)} onClick={() => setEditing(s.sid)}><IconEdit size={12} /></button>
+                            <Confirm className="side-del-confirm" yes={tr('Delete')} danger onConfirm={() => remove(s.sid, on)} trigger={(arm) => (
                                 <button
                                     type="button" className="icon-btn hover-only" disabled={s.running}
-                                    title={s.running ? 'A chat that is answering cannot be deleted; stop it first' : 'Delete this chat (the record is moved to the archive directory)'} aria-label={`Delete chat ${label}`}
+                                    title={s.running ? tr('A chat that is answering cannot be deleted; stop it first') : tr('Delete this chat (the record is moved to the archive directory)')} aria-label={tr('Delete chat {0}', label)}
                                     onClick={arm}
                                 >
                                     <IconClose size={12} />
@@ -103,7 +124,7 @@ function SessionList({ issueId, issuePath, activeSid }: { issueId: string; issue
             })}
             <li>
                 <Link to={`${issuePath}/s/${NEW_SID}`} className={`side-sess new${activeSid === NEW_SID ? ' on' : ''}`}>
-                    <IconPlus size={12} /><span className="side-ititle">New chat</span>
+                    <IconPlus size={12} /><span className="side-ititle">{tr('New chat')}</span>
                 </Link>
             </li>
         </ul>
@@ -140,16 +161,17 @@ export function Sidebar({ data, activePid, activeIid, activeSid, width, collapse
     const enc = encodeURIComponent;
     const ThemeIc = THEME_ICON[mode];
     const themeBtn = (
-        <button type="button" className="icon-btn" onClick={cycle} title={`Theme: ${THEME_LABEL[mode]} (click to switch)`} aria-label={`Theme: ${THEME_LABEL[mode]}, click to switch`}><ThemeIc /></button>
+        <button type="button" className="icon-btn" onClick={cycle} title={tr('Theme: {0} (click to switch)', translateLabel(THEME_LABEL[mode]))} aria-label={tr('Theme: {0}, click to switch', translateLabel(THEME_LABEL[mode]))}><ThemeIc /></button>
     );
     const newHref = activePid ? `/p/${enc(activePid)}/new` : '/new';
 
     if (collapsed) {
         return (
-            <nav className="ws-side rail" aria-label="Projects and tasks (collapsed)">
-                <button type="button" className="icon-btn" onClick={onToggle} title="Expand left panel (⌘/Ctrl+Shift+S)" aria-label="Expand left panel"><IconSidebarLeft /></button>
-                <Link to={newHref} className="icon-btn" title={activePid ? 'New chat (⌘/Ctrl+Shift+O)' : 'New project'} aria-label={activePid ? 'New chat' : 'New project'}><IconPlus /></Link>
+            <nav className="ws-side rail" aria-label={tr('Projects and tasks (collapsed)')}>
+                <button type="button" className="icon-btn" onClick={onToggle} title={tr('Expand left panel (⌘/Ctrl+Shift+S)')} aria-label={tr('Expand left panel')}><IconSidebarLeft /></button>
+                <Link to={newHref} className="icon-btn" title={activePid ? tr('New chat (⌘/Ctrl+Shift+O)') : tr('New project')} aria-label={activePid ? tr('New chat') : tr('New project')}><IconPlus /></Link>
                 <span className="spacer" />
+                <LanguageSwitch compact />
                 {themeBtn}
             </nav>
         );
@@ -163,20 +185,21 @@ export function Sidebar({ data, activePid, activeIid, activeSid, width, collapse
     }).filter((x) => x.show);
 
     return (
-        <nav className="ws-side" aria-label="Projects and tasks" style={width ? { width } : undefined}>
+        <nav className="ws-side" aria-label={tr('Projects and tasks')} style={width ? { width } : undefined}>
             <div className="side-head">
                 <Link to="/" className="side-brand">Assayer</Link>
-                <Link to="/new" className="icon-btn" title="New project" aria-label="New project"><IconPlus /></Link>
-                {onToggle ? <button type="button" className="icon-btn" onClick={onToggle} title="Collapse left panel (⌘/Ctrl+Shift+S)" aria-label="Collapse left panel"><IconSidebarLeft /></button> : null}
+                <Link to="/new" className="icon-btn" title={tr('New project')} aria-label={tr('New project')}><IconPlus /></Link>
+                {onToggle ? <button type="button" className="icon-btn" onClick={onToggle} title={tr('Collapse left panel (⌘/Ctrl+Shift+S)')} aria-label={tr('Collapse left panel')}><IconSidebarLeft /></button> : null}
             </div>
             <div className="side-search">
-                <IconSearch size={14} />
-                <input ref={searchRef} type="search" value={q} placeholder="Search chats (⌘/Ctrl+K)" aria-label="Search chats by title"
+                <IconSearch size={16} />
+                <input ref={searchRef} type="search" value={q} placeholder={tr('Search chats')} aria-label={tr('Search chats by title')}
                     onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') { setQ(''); e.currentTarget.blur(); } }} />
+                {!q ? <kbd aria-hidden="true">{/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘ K' : 'Ctrl K'}</kbd> : null}
             </div>
             <div className="side-list">
-                {data?.projects.length === 0 ? <div className="side-empty">No projects yet</div> : null}
-                {searching && !projects.length ? <div className="side-empty">No chat whose title contains "{q.trim()}"</div> : null}
+                {!searching && data?.projects.length === 0 ? <div className="side-empty">{tr('No projects yet')}</div> : null}
+                {searching && !projects.length ? <div className="side-empty">{tr('No chats found for “{0}”', q.trim())}</div> : null}
                 {projects.map(({ p, issues }) => {
                     const open = searching || !folded.includes(p.id);
                     const groups = groupByTime(issues, (i) => Date.parse(i.createdAt));
@@ -188,15 +211,15 @@ export function Sidebar({ data, activePid, activeIid, activeSid, width, collapse
                                     <IconChevron size={12} className="chev" />
                                     <span className="side-pname" title={p.name}>{p.name}</span>
                                 </button>
-                                <Link to={`/p/${enc(p.id)}/new`} className="icon-btn hover-only" title={p.dir ? 'New chat' : 'New task'} aria-label={`${p.dir ? 'Start a new chat' : 'Create a new task'} under ${p.name}`}><IconPlus size={14} /></Link>
-                                <Link to={`/p/${enc(p.id)}/settings`} className="icon-btn hover-only" title="Project settings" aria-label={`Settings for ${p.name}`}><IconSettings size={14} /></Link>
+                                <Link to={`/p/${enc(p.id)}/new`} className="icon-btn hover-only" title={p.dir ? tr('New chat') : tr('New task')} aria-label={tr('{0} under {1}', p.dir ? tr('Start a new chat') : tr('Create a new task'), p.name)}><IconPlus size={14} /></Link>
+                                <Link to={`/p/${enc(p.id)}/settings`} className="icon-btn hover-only" title={tr('Project settings')} aria-label={tr('Settings for {0}', p.name)}><IconSettings size={14} /></Link>
                             </div>
                             {/* 始终挂载,靠 grid 行高 0fr↔1fr 做展开收起动画;收起时里面的链接不进 Tab 顺序 */}
                             <SideCollapse open={open}>
                                 <ul className="side-issues">
-                                    {p.issues.length === 0 ? <li className="side-empty"><Link to={`/p/${enc(p.id)}/new`}>{p.dir ? 'Start the first chat' : 'New task'}</Link></li> : null}
+                                    {p.issues.length === 0 ? <li className="side-empty"><Link to={`/p/${enc(p.id)}/new`}>{p.dir ? tr('Start the first chat') : tr('New task')}</Link></li> : null}
                                     {groups.map((g) => [
-                                        showHeads ? <li key={`h-${g.label}`} className="side-group" aria-hidden="true">{g.label}</li> : null,
+                                        showHeads ? <li key={`h-${g.label}`} className="side-group" aria-hidden="true">{tr(g.label)}</li> : null,
                                         ...g.items.map((i) => {
                                             const st = statusOf(ISSUE_STATUS, i.status);
                                             const path = `/p/${enc(p.id)}/i/${enc(i.id)}`;
@@ -224,8 +247,8 @@ export function Sidebar({ data, activePid, activeIid, activeSid, width, collapse
                                                     {i.kind === 'chat'
                                                         ? (
                                                             <span className="side-row-acts">
-                                                                <button type="button" className="icon-btn hover-only" title="Rename" aria-label={`Rename chat ${i.title}`} onClick={() => setEditing(i.id)}><IconEdit size={12} /></button>
-                                                                <Confirm className="side-del-confirm" yes="Delete" danger onConfirm={delChat} trigger={(arm) => <button type="button" className="icon-btn hover-only" title="Delete this chat" aria-label={`Delete chat ${i.title}`} onClick={arm}><IconClose size={12} /></button>} />
+                                                                <button type="button" className="icon-btn hover-only" title={tr('Rename')} aria-label={tr('Rename chat {0}', i.title)} onClick={() => setEditing(i.id)}><IconEdit size={12} /></button>
+                                                                <Confirm className="side-del-confirm" yes={tr('Delete')} danger onConfirm={delChat} trigger={(arm) => <button type="button" className="icon-btn hover-only" title={tr('Delete this chat')} aria-label={tr('Delete chat {0}', i.title)} onClick={arm}><IconClose size={12} /></button>} />
                                                             </span>
                                                         )
                                                         : (i.id === activeIid ? <SessionList issueId={i.id} issuePath={path} activeSid={activeSid} /> : null)}
@@ -240,6 +263,7 @@ export function Sidebar({ data, activePid, activeIid, activeSid, width, collapse
                 })}
             </div>
             <div className="side-foot">
+                <LanguageSwitch />
                 {themeBtn}
             </div>
         </nav>

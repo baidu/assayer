@@ -1,3 +1,4 @@
+import { tr } from '../i18n';
 // 步骤窗口(console-polish 12.2):图复杂时上方步骤条只画当前附近的几格,其余折成省略段。纯函数,便于单测。
 // 规则:不超过 max 格就全画;否则按**实际执行顺序**(trace)取最近 recent 个跑过的 + 当前 + 接下来可能去的地方
 // (当前节点的出边,包括没过时退回去的回边),按图上的顺序排开,中间没选中的连续几格折成一个省略段。
@@ -51,7 +52,7 @@ export function stepWindow<N extends WinNode>(nodes: N[], trace: string[], curre
 
 /** 省略段的说明:全是做完的 / 全是没到的 / 混着的 */
 export function gapText(g: { done: number; pending: number }): string {
-  if (!g.pending) return `…${g.done} steps done`;
-  if (!g.done) return `…${g.pending} more steps`;
-  return `…${g.done + g.pending} more steps`;
+  if (!g.pending) return tr('…{0} steps done', g.done);
+  if (!g.done) return tr('…{0} more steps', g.pending);
+  return tr('…{0} more steps', g.done + g.pending);
 }

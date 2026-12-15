@@ -1,11 +1,13 @@
 // 单页工作台。左栏:项目 → issue 两级目录;中间:按路由显示项目表单 / 新建 issue / issue 视图;
 // issue 视图下右栏可开合,看 loop 的中间产物、文件、运行状态。
+import { tr, useLanguage } from '../i18n';
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { iterHint, setIterHint } from '../lib/iterHint';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, REFRESH_EVENT, usePoll } from '../api/client';
 import type { IssueDetail, Project, ProjectsView } from '../api/types';
 import { Alert, Empty, Spinner } from '../components/ui';
+import { IconPlus } from '../components/icons';
 import { Sidebar } from '../components/workspace/Sidebar';
 import { ProjectForm } from '../components/workspace/ProjectForm';
 import { NewIssue } from '../components/workspace/NewIssue';
@@ -143,6 +145,11 @@ function usePanelOpen(initialClosed = false, iterLoaded = false): [boolean, () =
 const SIDE_COLLAPSED_KEY = 'assayer-side-collapsed';
 
 export function Workspace({ view }: { view: View }): JSX.Element {
+    const language = useLanguage();
+    useEffect(() => {
+        document.documentElement.lang = language;
+        document.title = tr('Assayer Console');
+    }, [language]);
     const { pid = '', iid = '', sid } = useParams();
     const nav = useNavigate();
     const pv = usePoll<ProjectsView>(() => api.projects(), 5000);
@@ -153,14 +160,32 @@ export function Workspace({ view }: { view: View }): JSX.Element {
         return () => window.removeEventListener(REFRESH_EVENT, reloadProjects);
     }, [reloadProjects]);
     const project = pv.data?.projects.find((p) => p.id === pid) ?? null;
-    const side = useDragWidth('assayer-side-width', 264, 200, 480, 1);
+    const side = useDragWidth('assayer-side-width', 272, 216, 480, 1);
     // 左栏可整栏收起(状态存 localStorage);快捷键与 ChatGPT 网页版一致
-    const [sideCollapsed, setSideCollapsed] = useState(() => { try { return localStorage.getItem(SIDE_COLLAPSED_KEY) === '1'; } catch { return false; } });
-    const toggleSide = useCallback(() => setSideCollapsed((c) => { try { localStorage.setItem(SIDE_COLLAPSED_KEY, c ? '0' : '1'); } catch { /* ignore */ } return !c; }), []);
+    const [desktopCollapsed, setSideCollapsed] = useState(() => { try { return localStorage.getItem(SIDE_COLLAPSED_KEY) === '1'; } catch { return false; } });
+    // A narrow viewport gets its own temporary drawer. Keep the desktop preference intact.
+    const [mobile, setMobile] = useState(() => window.matchMedia('(max-width: 680px)').matches);
+    const [drawerOpen, setDrawerOpen] = useState(false);
+    const sideCollapsed = mobile ? !drawerOpen : desktopCollapsed;
+    useEffect(() => {
+        const media = window.matchMedia('(max-width: 680px)');
+        const onChange = (): void => setMobile(media.matches);
+        media.addEventListener('change', onChange);
+        return () => media.removeEventListener('change', onChange);
+    }, []);
+    useEffect(() => setDrawerOpen(false), [mobile, view, pid, iid, sid]);
+    const toggleSide = useCallback(() => {
+        if (mobile) setDrawerOpen((open) => !open);
+        else setSideCollapsed((c) => {
+            try { localStorage.setItem(SIDE_COLLAPSED_KEY, c ? '0' : '1'); } catch { /* ignore */ }
+            return !c;
+        });
+    }, [mobile]);
     const searchRef = useRef<HTMLInputElement>(null);
     const focusSearch = useRef(false);
     useEffect(() => {
         const onKey = (e: KeyboardEvent): void => {
+            if (mobile && !sideCollapsed && e.key === 'Escape') { setDrawerOpen(false); return; }
             const k = shortcutOf(e);
             if (!k) return;
             e.preventDefault();
@@ -171,17 +196,25 @@ export function Workspace({ view }: { view: View }): JSX.Element {
         };
         window.addEventListener('keydown', onKey);
         return () => window.removeEventListener('keydown', onKey);
-    }, [toggleSide, nav, pid, sideCollapsed]);
+    }, [toggleSide, nav, pid, sideCollapsed, mobile]);
     useEffect(() => { if (!sideCollapsed && focusSearch.current) { focusSearch.current = false; searchRef.current?.focus(); } }, [sideCollapsed]);
     const sideProps = { data: pv.data, activePid: pid, activeIid: iid, width: side.width, collapsed: sideCollapsed, onToggle: toggleSide, searchRef };
 
+    const sidebar = (
+        <>
+            <Sidebar {...sideProps} activeSid={sid} />
+            {mobile && drawerOpen ? <div className="side-backdrop" onClick={toggleSide} aria-hidden="true" /> : null}
+            {sideCollapsed || mobile ? null : <Resizer label={tr('Resize left sidebar')} handlers={side.handlers} />}
+        </>
+    );
+
     let center: JSX.Element;
     if (!pv.data) {
-        center = pv.error ? <div className="ws-pad"><Alert tone="err" title="Failed to load project">{pv.error}</Alert></div> : <div className="ws-pad"><Spinner /></div>;
+        center = pv.error ? <div className="ws-pad"><Alert tone="err" title={tr('Failed to load project')}>{pv.error}</Alert></div> : <div className="ws-pad"><Spinner /></div>;
     } else if (view === 'new-project') {
         center = <ProjectForm meta={pv.data} onSaved={(p) => { pv.reload(); nav(`/p/${encodeURIComponent(p.id)}/new`); }} />;
     } else if (view !== 'home' && !project) {
-        center = <div className="ws-pad"><Empty>Project not found.<Link to="/">Back</Link></Empty></div>;
+        center = <div className="ws-pad"><Empty>{tr('Project not found.')}<Link to="/">{tr('Back')}</Link></Empty></div>;
     } else if (view === 'settings') {
         center = <ProjectForm key={project!.id} meta={pv.data} project={project!} onSaved={() => pv.reload()} onDeleted={() => { pv.reload(); nav('/'); }} />;
     } else if (view === 'new-issue') {
@@ -189,8 +222,7 @@ export function Workspace({ view }: { view: View }): JSX.Element {
     } else if (view === 'issue') {
         return (
             <div className="ws">
-                <Sidebar {...sideProps} activeSid={sid} />
-                {sideCollapsed ? null : <Resizer label="Resize left sidebar" handlers={side.handlers} />}
+                {sidebar}
                 <IssueWorkspace key={iid} project={project!} issueId={iid} sid={sid} />
             </div>
         );
@@ -199,8 +231,7 @@ export function Workspace({ view }: { view: View }): JSX.Element {
     }
     return (
         <div className="ws">
-            <Sidebar {...sideProps} />
-            {sideCollapsed ? null : <Resizer label="Resize left sidebar" handlers={side.handlers} />}
+            {sidebar}
             <main className="ws-center">{center}</main>
         </div>
     );
@@ -212,10 +243,10 @@ function Home({ data }: { data: ProjectsView }): JSX.Element {
             <h1>Assayer</h1>
             <p className="note">
                 {data.projects.length
-                    ? 'Select a task from the left sidebar to view progress and chat with the analysis agent, or create a new task under the project.'
-                    : 'Create a project first: set the coding agent, model, and code repository (URL, baseline, build and test commands). Then create tasks under the project.'}
+                    ? tr('Choose a chat or task in the sidebar, or open another project.')
+                    : tr('Open a folder to start a project. You can explore the code, chat with an agent, or run a workflow.')}
             </p>
-            <Link className="btn" to="/new">New project</Link>
+            <Link className="btn" to="/new"><IconPlus size={18} />{tr('New project')}</Link>
         </div>
     );
 }
@@ -301,12 +332,12 @@ function IssueWorkspace({ project, issueId, sid }: { project: Project; issueId: 
                         project={project} issue={issue} repo={repo} issueId={issueId} sid={sid} detail={detail}
                         panelOpen={panelOpen} onTogglePanel={togglePanel} onOpenFile={openFile} onOpenTab={openTab} iter={iter}
                     />
-                ) : <div className="ws-pad"><Empty>Task not found in this project.</Empty></div>}
+                ) : <div className="ws-pad"><Empty>{tr('Task not found in this project.')}</Empty></div>}
             </main>
             {issue ? (
                 <>
                     <div className={`ws-scrim${panelOpen ? ' on' : ''}`} onClick={closePanel} aria-hidden="true" />
-                    {panelOpen ? <Resizer label="Resize right panel" handlers={right.handlers} /> : null}
+                    {panelOpen ? <Resizer label={tr('Resize right panel')} handlers={right.handlers} /> : null}
                     <div
                         ref={wrapRef} className={`ws-panel-wrap${presence.shown ? ' open' : ''}`}
                         style={{ '--panel-w': `${right.width}px` } as CSSProperties}

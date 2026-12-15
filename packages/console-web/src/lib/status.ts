@@ -1,4 +1,5 @@
 // 状态 → 胶囊文案与色调。集中一处,避免每个组件各写一份会漂。
+import { tr, translateLabel } from '../i18n';
 import type { Tone } from '../components/ui';
 
 export interface StatusStyle { tone: Tone; label: string }
@@ -12,10 +13,10 @@ export const MOD_STAGE_LABEL: Record<string, string> = {
 export function stageLabel(s: string | null | undefined): string {
     if (!s) return '—';
     // Resumer 的两个非修改内起点
-    if (s.toLowerCase() === 'analysis') return 'Analyze issue (redo)';
-    if (s.toLowerCase() === 'test') return 'Test (keep changes)';
+    if (s.toLowerCase() === 'analysis') return tr('Analyze issue (redo)');
+    if (s.toLowerCase() === 'test') return tr('Test (keep changes)');
     const k = s.toUpperCase();
-    return MOD_STAGE_LABEL[k] ? `${MOD_STAGE_LABEL[k]} (${k})` : `Stage ${s}`;
+    return translateLabel(MOD_STAGE_LABEL[k]) ? `${translateLabel(MOD_STAGE_LABEL[k])} (${k})` : tr('Stage {0}', s);
 }
 
 /** 左栏 issue 状态(后端 projects.ts issueStatus) */
@@ -50,7 +51,8 @@ export const REVIEW_STATUS: Record<string, StatusStyle> = {
 
 export function statusOf(map: Record<string, StatusStyle>, key: string | null | undefined): StatusStyle {
     if (!key) return { tone: 'mut', label: '—' };
-    return map[key] ?? { tone: 'mut', label: key };
+    const entry = map[key];
+    return entry ? { ...entry, label: translateLabel(entry.label) } : { tone: 'mut', label: key };
 }
 
 // ── 结论 / 枚举 → 人话 ──
@@ -73,19 +75,19 @@ const CAUSE_TEXT: Record<string, { title: string; next: string }> = {
 
 /** S1 结论 → 状态行两行文案。原始 reason 只放在 title 里给人悬停查看 */
 export function verdictText(v: { verdict: string | null; reason: string; cause: string | null }): { title: string; next: string } {
-    if (v.verdict === 'fixed') return { title: 'Fixed', next: 'Tests and review both passed. See the changes in the Diff panel on the right.' };
+    if (v.verdict === 'fixed') return { title: tr('Fixed'), next: tr('Tests and review both passed. See the changes in the Diff panel on the right.') };
     const known = v.cause ? CAUSE_TEXT[v.cause] : undefined;
-    if (known) return known;
+    if (known) return { title: translateLabel(known.title), next: translateLabel(known.next) };
     const raw = /verdict=([a-z_]+)/.exec(v.reason)?.[1];
     // 前置检查类原因(reason 本身就是中文说明)直接用;④ 的枚举翻成中文
-    const title = raw ? `Stalled · ${VERDICT_TEXT[raw] ?? raw}` : v.reason && !/[=()]/.test(v.reason) ? v.reason : 'Stalled; needs human attention';
-    return { title, next: 'Diagnose with the analysis agent below, then rework once the direction is confirmed.' };
+    const title = raw ? tr('Stalled · {0}', translateLabel(VERDICT_TEXT[raw] ?? raw)) : v.reason && !/[=()]/.test(v.reason) ? v.reason : tr('Stalled; needs human attention');
+    return { title, next: tr('Diagnose with the analysis agent below, then rework once the direction is confirmed.') };
 }
 
 /** 后端阶段行的徽标里有英文枚举(approved · 2 concern、needs_human…),页面统一显示中文 */
 export function badgeLabel(text: string | undefined): string | undefined {
     if (!text) return text;
     const m = /^(approved|rejected) · (\d+) concerns?$/.exec(text);
-    if (m) return `${m[1] === 'approved' ? 'Approved' : 'Rejected'}${m[2] !== '0' ? ` · ${m[2]} concerns` : ''}`;
-    return VERDICT_TEXT[text] ?? text;
+    if (m) return `${m[1] === 'approved' ? tr('Approved') : tr('Rejected')}${m[2] !== '0' ? ' ' + tr('· {0} concerns', m[2]) : ''}`;
+    return translateLabel(VERDICT_TEXT[text] ?? text);
 }

@@ -1,3 +1,4 @@
+import { tr, iterTitle } from '../../i18n';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Entry, IterPick } from '../../api/decide';
 import { iterApi, type IterSuggestion } from '../../api/iter';
@@ -65,10 +66,10 @@ export function IterOptions({ iter, entries, ready = true, dir, onLoaded }: { it
     const r = iter.stream.result;
     return (
       <div className="iter-opts">
-        <div className="iter-opts-text warn">iter <b title={iter.id ?? ''}>{iter.show?.name ?? iter.id}</b> run was interrupted{r?.detail ? `:${r.detail.split('\n')[0]}` : ''}. You can resume it (or just say "continue" in the chat).</div>
+        <div className="iter-opts-text warn">{tr('iter')} <b title={iter.id ?? ''}>{iter.show ? iterTitle(iter.show) : iter.id}</b> {tr('run was interrupted')}{r?.detail ? `:${r.detail.split('\n')[0]}` : ''}{tr('. You can resume it (or just say "continue" in the chat).')}</div>
         <div className="iter-opts-row">
-          <button type="button" className="iter-opt primary" disabled={busy} onClick={() => void act(iter.resume)}>Resume</button>
-          <button type="button" className="iter-opt" disabled={busy} onClick={iter.unload}>Discard and unload</button>
+          <button type="button" className="iter-opt primary" disabled={busy} onClick={() => void act(iter.resume)}>{tr('Resume')}</button>
+          <button type="button" className="iter-opt" disabled={busy} onClick={iter.unload}>{tr('Discard and unload')}</button>
         </div>
       </div>
     );
@@ -83,16 +84,16 @@ export function IterOptions({ iter, entries, ready = true, dir, onLoaded }: { it
       <div className="iter-opts">
         <div className="iter-opts-text">
           {pick.mode === 'seed'
-            ? <>No ready-made iter exists in this directory; we suggest initializing one from the generic artifact seed with the goal "{pick.goal}" <b>{pick.id}</b> (artifact type {pick.artifact}) and run it directly{pick.why ? ` (${pick.why})` : ''}; to evolve over several generations, load the evolver instead.</>
+            ? <>{tr('No ready-made iter exists in this directory; we suggest initializing one from the generic artifact seed with the goal "')}{pick.goal}" <b>{pick.id}</b> {tr('(artifact type')} {pick.artifact}{tr(') and run it directly')}{pick.why ? ` (${pick.why})` : ''}{tr('; to evolve over several generations, load the evolver instead.')}</>
             : pick.mode === 'derive'
-            ? <>No iter fits exactly; we suggest adapting <b>{pick.id}</b> as a base{pick.changes?.length ? `: ${pick.changes.join('; ')}` : ''}.</>
-            : <>This looks like an iter task; we recommend loading <b>{pick.id}</b>{pick.why ? ` (${pick.why})` : ''}.</>}
+            ? <>{tr('No iter fits exactly; we suggest adapting')} <b>{pick.id}</b> {tr('as a base')}{pick.changes?.length ? `: ${pick.changes.join('; ')}` : ''}.</>
+            : <>{tr('This looks like an iter task; we recommend loading')} <b>{pick.id}</b>{pick.why ? ` (${pick.why})` : ''}.</>}
         </div>
         <div className="iter-opts-row">
           <button type="button" className="iter-opt primary" disabled={busy} onClick={() => void loadAndNotify(pick.id, pick.mode === 'derive' ? 'derive' : pick.mode === 'seed' ? 'seed' : 'load', pick.mode === 'seed' && pick.artifact ? { artifact: pick.artifact, goal: pick.goal ?? '' } : undefined)}>
-            {pick.mode === 'seed' ? 'Run with a seed-adapted prompt' : pick.mode === 'derive' ? `Load ${pick.id} as a template` : `Load ${pick.id}`}
+            {pick.mode === 'seed' ? tr('Run with a seed-adapted prompt') : pick.mode === 'derive' ? tr('Load {0} as a template', pick.id) : tr('Load {0}', pick.id)}
           </button>
-          <button type="button" className="iter-opt" onClick={() => setDismissed((s) => new Set(s).add(key))}>No thanks</button>
+          <button type="button" className="iter-opt" onClick={() => setDismissed((s) => new Set(s).add(key))}>{tr('No thanks')}</button>
         </div>
       </div>
     );
@@ -104,15 +105,15 @@ export function IterOptions({ iter, entries, ready = true, dir, onLoaded }: { it
   if (hits.length && lastUser && !dismissed.has(lastUser.at)) {
     return (
       <div className="iter-opts">
-        <div className="iter-opts-text">{evolveOnly ? 'Evolution request detected — load the evolver, then configure the seed iter and eval in the right panel:' : 'This looks like an iter task — matching iters:'}</div>
+        <div className="iter-opts-text">{evolveOnly ? tr('Evolution request detected — load the evolver, then configure the seed iter and eval in the right panel:') : tr('This looks like an iter task — matching iters:')}</div>
         <div className="iter-opts-row">
           {hits.map((s, i) => (
             <button key={s.id} type="button" className={`iter-opt${i === 0 ? ' primary' : ''}`} disabled={busy} title={`${s.id}${s.why.length ? ' · ' + s.why.join(';') : ''}`}
               onClick={() => void loadAndNotify(s.id, 'load')}>
-              Load {(s.nameEn || s.name || s.id)}<span className="iter-opt-score">{s.score}</span>
+              {tr('Load')} {iterTitle(s)}<span className="iter-opt-score">{s.score}</span>
             </button>
           ))}
-          <button type="button" className="iter-opt" onClick={() => setDismissed((s) => new Set(s).add(lastUser.at))}>{'Not now'}</button>
+          <button type="button" className="iter-opt" onClick={() => setDismissed((s) => new Set(s).add(lastUser.at))}>{tr('Not now')}</button>
         </div>
       </div>
     );

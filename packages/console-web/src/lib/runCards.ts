@@ -1,4 +1,5 @@
 // 对话时间线里的运行卡片(console-polish 13):每次运行一张「开始」、跑完一张「结束」,按时间插在对应位置。纯函数,便于单测。
+import { tr } from '../i18n';
 import type { RunSummary } from '../api/iter';
 
 export interface RunCardEvent { key: string; at: number; kind: 'start' | 'end'; run: RunSummary; nth: number }
@@ -32,10 +33,10 @@ export function placeByTime<T extends { at: number }>(entries: Array<{ at: numbe
 /** 结束卡片上的关键数字 */
 export function runCardFacts(r: RunSummary): string[] {
   const f: string[] = [];
-  if (r.final) f.push(`Final pick ${r.final}`);
-  if (r.testScore != null) f.push(`test ${r.testScore}`);
-  if (r.score != null) f.push(`Judge ${r.score}`);
-  if (r.wallSec != null) f.push(r.wallSec >= 60 ? `${Math.round(r.wallSec / 60)} min` : `${r.wallSec}s`);
+  if (r.final) f.push(tr('Final pick {0}', r.final));
+  if (r.testScore != null) f.push(tr('test {0}', r.testScore));
+  if (r.score != null) f.push(tr('Judge {0}', r.score));
+  if (r.wallSec != null) f.push(r.wallSec >= 60 ? tr('{0} min', Math.round(r.wallSec / 60)) : `${r.wallSec}s`);
   if (r.tokens != null) f.push(`${r.tokens >= 10_000 ? `${Math.round(r.tokens / 1000)}K` : r.tokens} token`);
   return f;
 }

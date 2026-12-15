@@ -1,13 +1,15 @@
 // 智能体回复的 Markdown 渲染:lib/markdown 出 HTML,再过 DOMPurify;文件引用按钮与代码块「复制」用事件委托。
+import { tr, useLanguage } from '../../i18n';
 import DOMPurify from 'dompurify';
 import { useMemo, type MouseEvent } from 'react';
 import { copyText } from '../../lib/clipboard';
 import { renderMarkdown } from '../../lib/markdown';
 
 export function Markdown({ text, onCite, canOpen }: { text: string; onCite: (cite: string) => void; canOpen: (cite: string) => boolean }): JSX.Element {
+  const language = useLanguage();
   const html = useMemo(
     () => DOMPurify.sanitize(renderMarkdown(text, canOpen), { ADD_ATTR: ['data-cite', 'target'], FORBID_TAGS: ['style', 'img', 'iframe', 'form', 'input'] }),
-    [text, canOpen],
+    [text, canOpen, language],
   );
   const onClick = (e: MouseEvent<HTMLDivElement>): void => {
     const el = e.target as HTMLElement;
@@ -17,8 +19,8 @@ export function Markdown({ text, onCite, canOpen }: { text: string; onCite: (cit
     if (btn) {
       const code = btn.closest('.md-code')?.querySelector('code')?.textContent ?? '';
       void copyText(code).then((ok) => {
-        btn.textContent = ok ? 'Copied' : 'Copy failed';
-        window.setTimeout(() => { btn.textContent = 'Copy'; }, 1500);
+        btn.textContent = ok ? tr('Copied') : tr('Copy failed');
+        window.setTimeout(() => { btn.textContent = tr('Copy'); }, 1500);
       });
     }
   };

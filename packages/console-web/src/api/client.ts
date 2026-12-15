@@ -1,3 +1,4 @@
+import { tr } from '../i18n';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FsFileEntry, IssueDetail, Project, ProjectsView, TreeEntry } from './types';
 import type { Entry, SessionMeta, TaskCard } from './decide';
@@ -25,7 +26,7 @@ export async function req<T>(path: string, init?: RequestInit): Promise<T> {
     }
     return data as T;
     } catch (e) {
-        if (ac.signal.aborted) throw new Error(`Request ${path.split('?')[0]} got no response within ${REQ_TIMEOUT_MS / 1000}s. The console may be busy or restarting; try again later.`);
+        if (ac.signal.aborted) throw new Error(tr('No response from {0} after {1}s. The console may be busy or restarting. Try again later.', path.split('?')[0], REQ_TIMEOUT_MS / 1000));
         throw e;
     } finally { clearTimeout(timer); }
 }

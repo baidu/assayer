@@ -47,6 +47,7 @@
 }
 
 .panel-close {
+    flex: none;
     display: none;
 }
 
@@ -700,6 +701,8 @@
 }
 /* 面板顶层标签页:选中项为墨黑文字加底部黑色细线(深色主题下为白色) */
 .panel-head > .seg {
+    min-width: 0;
+    overflow-x: auto;
     background: transparent;
 }
 .panel-head > .seg .seg-thumb,

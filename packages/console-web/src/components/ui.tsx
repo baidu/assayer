@@ -1,4 +1,5 @@
 // 通用展示组件:状态胶囊、提示条、键值表、空态、加载、分段控件。
+import { tr, useLanguage } from '../i18n';
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 
 export type Tone = 'ok' | 'warn' | 'bad' | 'info' | 'run' | 'mut';
@@ -43,7 +44,7 @@ export function Spinner(): JSX.Element {
 }
 
 /** 首次加载的灰条骨架(代替「加载中…」文字);宽度错落,读屏只读一句 */
-export function Skeleton({ lines = 4, label = 'Loading' }: { lines?: number; label?: string }): JSX.Element {
+export function Skeleton({ lines = 4, label = tr('Loading') }: { lines?: number; label?: string }): JSX.Element {
     const widths = ['92%', '78%', '85%', '60%', '88%', '70%'];
     return (
         <div className="skel" role="status" aria-label={label}>
@@ -64,9 +65,9 @@ export function useLagged(on: boolean, ms: number): boolean {
 }
 
 /** 实时连接断开超过 2 秒时的细提示条 */
-export function ConnLost({ dropped, what = 'Connection' }: { dropped: boolean; what?: string }): JSX.Element | null {
+export function ConnLost({ dropped, what = tr('Connection') }: { dropped: boolean; what?: string }): JSX.Element | null {
     const show = useLagged(dropped, 2000);
-    return show ? <div className="conn-lost" role="status">{what} lost, reconnecting…</div> : null;
+    return show ? <div className="conn-lost" role="status">{what} {tr('lost, reconnecting…')}</div> : null;
 }
 
 /**
@@ -74,7 +75,7 @@ export function ConnLost({ dropped, what = 'Connection' }: { dropped: boolean; w
  * IDE 内嵌 webview 里原生 confirm 常不阻塞 / 恒返回 false,点「好」没反应。
  * Esc、点别处或 8 秒无操作复原;onConfirm 抛错时在原地显示错误(不用 alert)。
  */
-export function Confirm({ trigger, prompt, yes = 'OK', no = 'Cancel', danger = false, onConfirm, className = '' }: {
+export function Confirm({ trigger, prompt, yes = tr('OK'), no = tr('Cancel'), danger = false, onConfirm, className = '' }: {
     trigger: (arm: () => void) => ReactNode;
     prompt?: ReactNode; yes?: string; no?: string; danger?: boolean;
     onConfirm: () => void | Promise<void>; className?: string;
@@ -99,7 +100,7 @@ export function Confirm({ trigger, prompt, yes = 'OK', no = 'Cancel', danger = f
     };
     if (!armed) return <>{trigger(() => { setErr(null); setArmed(true); })}{err ? <span className="confirm-err" role="alert">{err}</span> : null}</>;
     return (
-        <span ref={ref} className={`confirm-inline ${className}`} role="group" aria-label="Confirm action">
+        <span ref={ref} className={`confirm-inline ${className}`} role="group" aria-label={tr('Confirm action')}>
             {prompt ? <span className="confirm-q">{prompt}</span> : null}
             <button type="button" className={`confirm-yes${danger ? ' danger' : ''}`} disabled={busy} onClick={() => void go()}>{busy ? '…' : yes}</button>
             <button type="button" className="confirm-no" disabled={busy} onClick={() => setArmed(false)}>{no}</button>
@@ -119,6 +120,7 @@ export function Segmented({ items, active, onChange, label, kind = 'tabs', idPre
     items: SegItem[]; active: string; onChange: (id: string) => void; label: string;
     kind?: 'tabs' | 'radio'; idPrefix?: string; className?: string;
 }): JSX.Element {
+    const language = useLanguage();
     const ref = useRef<HTMLDivElement>(null);
     const [thumb, setThumb] = useState<{ x: number; w: number } | null>(null);
     useLayoutEffect(() => {
@@ -132,7 +134,7 @@ export function Segmented({ items, active, onChange, label, kind = 'tabs', idPre
         const ro = new ResizeObserver(measure);
         ro.observe(root);
         return () => ro.disconnect();
-    }, [active, items.length]);
+    }, [active, items.length, language]);
 
     const onKey = (e: KeyboardEvent<HTMLDivElement>): void => {
         const enabled = items.filter((x) => !x.disabled);

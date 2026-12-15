@@ -19,7 +19,6 @@
     --accent-magenta: #ef2cc1;
     --accent-periwinkle: #bdbbff;
     --brand-ribbon: linear-gradient(90deg, var(--accent-orange), var(--accent-magenta), var(--accent-periwinkle));
-    --wordmark: #f4f4f4;
 
     --bg: #fff;
     --side-bg: #fff;
@@ -72,7 +71,7 @@
     --log-bg: var(--canvas-dark);
     --log-text: var(--on-dark);
 
-    --mono: 'JetBrains Mono', ui-monospace, sfmono-regular, 'SF Mono', menlo, consolas, 'Liberation Mono', monospace;
+    --mono: 'JetBrains Mono', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', ui-monospace, sfmono-regular, 'SF Mono', menlo, consolas, 'Liberation Mono', monospace;
     --sans:
         'Inter',
         -apple-system,
@@ -86,14 +85,15 @@
         arial,
         sans-serif;
 
-    /* 字号 7 档(保持工具界面的密度);字重只用 400 / 500;无衬线体字距略收紧,等宽标签字距略放宽 */
-    --fs-xs: 11px;
-    --fs-sm: 12px;
-    --fs-md: 13px;
-    --fs-base: 14px;
-    --fs-lg: 17px;
-    --fs-xl: 22px;
-    --fs-2xl: 28px;
+    /* 跟随浏览器默认字号，默认 16px 时依次为 13 / 14 / 15 / 16 / 17 / 19 / 26 / 36。 */
+    --fs-xs: 0.8125rem;
+    --fs-sm: 0.875rem;
+    --fs-md: 0.9375rem;
+    --fs-base: 1rem;
+    --fs-intro: 1.0625rem;
+    --fs-lg: 1.1875rem;
+    --fs-xl: 1.625rem;
+    --fs-2xl: 2.25rem;
     --track-tight: -0.02em;
     --track-body: -0.01em;
     --track-mono: 0.04em;
@@ -102,7 +102,7 @@
      *   4px 圆角矩形 = 控件(按钮、图标按钮、分段控件、输入框)与卡片、列表行;
      *   8px 圆角 = 大容器(对话输入区、目录选择器、大卡片);
      *   正圆只用于发送 / 停止这类悬浮的圆形图标按钮;
-     *   大写等宽字 = 标签、按钮文字、表头。 */
+     *   等宽字 = 技术标签、代码、表头。 */
     --r-ctl: 4px;
     --r-ctl-in: 4px;
     --r-sm: 4px;
@@ -169,6 +169,5 @@
     --log-text: #fff;
     --line: #26263a;
     --bg-3: #26263a;
-    --wordmark: #14142c;
     color-scheme: dark;
 }

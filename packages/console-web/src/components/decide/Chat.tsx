@@ -1,4 +1,6 @@
 // 决策工位 · 对话栏:流式展示分析智能体输出、工具调用过程、证据引用与结构化选择块。
+import { dirGreeting } from '../../lib/newChat';
+import { tr, translateLabel } from '../../i18n';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { decideApi, type AttMeta, type Entry, type Proposal, type TaskCard, type UserVia, type LiveStream } from '../../api/decide';
 import { getDraft, getSessionSnap, putDraft, putSessionScroll } from '../../lib/sessionSnapshot';
@@ -16,8 +18,8 @@ import { droppedFiles } from '../workspace/Upload';
 function CopyBtn({ text }: { text: string }): JSX.Element {
     const [st, setSt] = useState<'idle' | 'ok' | 'fail'>('idle');
     return (
-        <button type="button" className="msg-act" aria-label="Copy this message" onClick={() => void copyText(text).then((ok) => { setSt(ok ? 'ok' : 'fail'); window.setTimeout(() => setSt('idle'), 1500); })}>
-            {st === 'ok' ? 'Copied' : st === 'fail' ? 'Copy failed' : 'Copy'}
+        <button type="button" className="msg-act" aria-label={tr('Copy this message')} onClick={() => void copyText(text).then((ok) => { setSt(ok ? 'ok' : 'fail'); window.setTimeout(() => setSt('idle'), 1500); })}>
+            {st === 'ok' ? tr('Copied') : st === 'fail' ? tr('Copy failed') : tr('Copy')}
         </button>
     );
 }
@@ -47,7 +49,7 @@ function LiveStreamView({ s, onCite, canOpen }: { s: LiveStream; onCite: (c: str
         <>
             {s.thinking ? (
                 <details className="chat-think" open>
-                    <summary className="sum"><IconChevron size={12} className="chev" />Thinking{secs ? ` · ${secs}s` : ''}</summary>
+                    <summary className="sum"><IconChevron size={12} className="chev" />{tr('Thinking')}{secs ? ` · ${secs}s` : ''}</summary>
                     <div className="chat-think-body">{s.thinking.length > 1200 ? `…${s.thinking.slice(-1200)}` : s.thinking}</div>
                 </details>
             ) : null}
@@ -60,16 +62,16 @@ function TurnActivity({ events, live, stream, onCite, canOpen }: { events: TurnE
     const tools = events.filter((e) => e.kind !== 'message');
     const lastMsg = [...events].reverse().find((e) => e.kind === 'message');
     const streaming = live && !!stream && (!!stream.thinking || !!stream.text);
-    if (!tools.length && !(live && lastMsg) && !streaming) return live ? <div className="chat-thinking" role="status">{'Agent is thinking…'}</div> : null;
+    if (!tools.length && !(live && lastMsg) && !streaming) return live ? <div className="chat-thinking" role="status">{tr('Agent is thinking…')}</div> : null;
     const calls = tools.filter((e) => e.kind === 'tool').length;
     return (
         <>
             {tools.length ? (
                 <details className="chat-tools" open={live || undefined}>
-                    <summary className="sum"><IconChevron size={12} className="chev" />{live ? 'Researching' : 'Research steps'} · {calls} tool calls</summary>
+                    <summary className="sum"><IconChevron size={12} className="chev" />{live ? tr('Researching') : tr('Research steps')} · {calls} {tr('tool calls')}</summary>
                     {tools.map((e, i) => (
                         <div key={i} className={`chat-tool ${e.kind}`}>
-                            <span className="chat-tool-kind">{e.kind === 'tool' ? 'Call' : e.kind === 'tool_output' ? 'Output' : e.kind === 'reasoning' ? 'Reasoning' : 'Error'}</span>
+                            <span className="chat-tool-kind">{e.kind === 'tool' ? tr('Call') : e.kind === 'tool_output' ? tr('Output') : e.kind === 'reasoning' ? tr('Reasoning') : tr('Error')}</span>
                             <pre>{e.text}</pre>
                         </div>
                     ))}
@@ -77,7 +79,7 @@ function TurnActivity({ events, live, stream, onCite, canOpen }: { events: TurnE
             ) : null}
             {live && lastMsg && !stream?.text ? <div className="chat-msg agent live"><Markdown text={lastMsg.text} onCite={onCite} canOpen={canOpen} /></div> : null}
             {streaming ? <LiveStreamView s={stream!} onCite={onCite} canOpen={canOpen} /> : null}
-            {live && !stream?.text ? <div className="chat-thinking" role="status">{stream?.thinking ? 'Agent is thinking…' : 'Agent is replying…'}</div> : null}
+            {live && !stream?.text ? <div className="chat-thinking" role="status">{stream?.thinking ? tr('Agent is thinking…') : tr('Agent is replying…')}</div> : null}
         </>
     );
 }
@@ -99,17 +101,17 @@ function ProposalCard({ p, blocked, onResume }: {
     const done = msg?.ok === true;
     return (
         <div className={`proposal-card${done ? ' done' : ''}`}>
-            <h4>Ready to resume with this diagnosis</h4>
+            <h4>{tr('Ready to resume with this diagnosis')}</h4>
             <dl>
-                <dt>Root cause</dt><dd>{p.rootCause}</dd>
-                <dt>Fix direction</dt><dd>{p.direction}</dd>
-                <dt>Where to start</dt><dd>{p.fromStage ? `② ${stageLabel(p.fromStage)}` : 'Decided by the pipeline from the checkpoint'}</dd>
-                <dt>Scope</dt><dd>{p.target === 'modifier' ? 'Only ② Modify' : 'Full loop: Modify → Test → Review'}</dd>
-                {p.expectedFixes.length ? <><dt>Expected fixes</dt><dd>{p.expectedFixes.join(';')}</dd></> : null}
+                <dt>{tr('Root cause')}</dt><dd>{p.rootCause}</dd>
+                <dt>{tr('Fix direction')}</dt><dd>{p.direction}</dd>
+                <dt>{tr('Where to start')}</dt><dd>{p.fromStage ? `② ${stageLabel(p.fromStage)}` : tr('Decided by the pipeline from the checkpoint')}</dd>
+                <dt>{tr('Scope')}</dt><dd>{p.target === 'modifier' ? tr('Only ② Modify') : tr('Full loop: Modify → Test → Review')}</dd>
+                {p.expectedFixes.length ? <><dt>{tr('Expected fixes')}</dt><dd>{p.expectedFixes.join(';')}</dd></> : null}
             </dl>
             <div className="proposal-actions">
-                <button type="button" className="btn small" disabled={busy || done || !!blocked} onClick={() => void go()}>{busy ? 'Submitting…' : done ? 'Submitted' : 'Resume with this'}</button>
-                <span className={`note${msg && !msg.ok ? ' bad-text' : ''}`} role="status">{msg?.text ?? blocked ?? 'The discussion is passed to the pipeline as a human suggestion; the outcome is still judged afresh by testing and review.'}</span>
+                <button type="button" className="btn small" disabled={busy || done || !!blocked} onClick={() => void go()}>{busy ? tr('Submitting…') : done ? tr('Submitted') : tr('Resume with this')}</button>
+                <span className={`note${msg && !msg.ok ? ' bad-text' : ''}`} role="status">{msg?.text ?? blocked ?? tr('The discussion is passed to the pipeline as a human suggestion; the outcome is still judged afresh by testing and review.')}</span>
             </div>
         </div>
     );
@@ -133,13 +135,13 @@ function ApprovalCard({ a, status, disabled, onApprove }: {
     const settled = status !== 'pending';
     return (
         <div className={`approval-card${settled ? ' done' : ''}`}>
-            <h4>{settled ? 'Command approved' : 'Approve this command to continue'}</h4>
+            <h4>{settled ? tr('Command approved') : tr('Approve this command to continue')}</h4>
             <pre className="approval-cmd">{a.command}</pre>
             {a.description ? <div className="note">{a.description}</div> : null}
             <div className="approval-actions">
-                <button type="button" className="btn small" disabled={busy || settled || !!disabled} onClick={() => void go()}>{busy ? 'Submitting…' : settled ? 'Approved' : 'Approve & continue'}</button>
+                <button type="button" className="btn small" disabled={busy || settled || !!disabled} onClick={() => void go()}>{busy ? tr('Submitting…') : settled ? tr('Approved') : tr('Approve & continue')}</button>
                 <span className={`note${msg && !msg.ok ? ' bad-text' : ''}`} role="status">
-                    {msg?.text ?? (settled ? `Commands starting with ${a.prefix} will no longer prompt in this session` : disabled ?? `Once approved, commands starting with ${a.prefix} will no longer prompt in this session`)}
+                    {msg?.text ?? (settled ? tr('Commands starting with {0} will no longer prompt in this session', a.prefix) : disabled ?? tr('Once approved, commands starting with {0} will no longer prompt in this session', a.prefix))}
                 </span>
             </div>
         </div>
@@ -172,26 +174,26 @@ function TaskCardView({ c, blocked, onStart }: {
     };
     return (
         <div className={`proposal-card task-card${done ? ' done' : ''}`}>
-            <h4>Task card{card.kind ? ` · ${card.kind === 'bug' ? 'Bug fix' : 'New feature'}` : ''}</h4>
+            <h4>{tr('Task card')}{card.kind ? ` · ${card.kind === 'bug' ? tr('Bug fix') : tr('New feature')}` : ''}</h4>
             {editing ? (
                 <div className="task-edit">
-                    <label>Title<input value={card.title} onChange={(e) => setCard({ ...card, title: e.target.value })} /></label>
-                    <label>Description<textarea rows={4} value={card.description} onChange={(e) => setCard({ ...card, description: e.target.value })} /></label>
-                    <label>Acceptance criteria (one per line)<textarea rows={4} value={accText} onChange={(e) => setAccText(e.target.value)} /></label>
-                    <label>Related files (one per line)<textarea rows={2} value={filesText} onChange={(e) => setFilesText(e.target.value)} /></label>
+                    <label>{tr('Title')}<input value={card.title} onChange={(e) => setCard({ ...card, title: e.target.value })} /></label>
+                    <label>{tr('Description')}<textarea rows={4} value={card.description} onChange={(e) => setCard({ ...card, description: e.target.value })} /></label>
+                    <label>{tr('Acceptance criteria (one per line)')}<textarea rows={4} value={accText} onChange={(e) => setAccText(e.target.value)} /></label>
+                    <label>{tr('Related files (one per line)')}<textarea rows={2} value={filesText} onChange={(e) => setFilesText(e.target.value)} /></label>
                 </div>
             ) : (
                 <dl>
-                    <dt>Title</dt><dd>{card.title}</dd>
-                    <dt>What to do</dt><dd className="pre-line">{card.description}</dd>
-                    {card.acceptance.length ? <><dt>Acceptance criteria</dt><dd><ol>{card.acceptance.map((a, i) => <li key={i}>{a}</li>)}</ol></dd></> : null}
-                    {card.files.length ? <><dt>Related files</dt><dd className="mono">{card.files.join(', ')}</dd></> : null}
+                    <dt>{tr('Title')}</dt><dd>{card.title}</dd>
+                    <dt>{tr('What to do')}</dt><dd className="pre-line">{card.description}</dd>
+                    {card.acceptance.length ? <><dt>{tr('Acceptance criteria')}</dt><dd><ol>{card.acceptance.map((a, i) => <li key={i}>{a}</li>)}</ol></dd></> : null}
+                    {card.files.length ? <><dt>{tr('Related files')}</dt><dd className="mono">{card.files.join(', ')}</dd></> : null}
                 </dl>
             )}
             <div className="proposal-actions">
-                {onStart ? <button type="button" className="btn small" disabled={busy || done || !!blocked} onClick={() => void go()}>{busy ? 'Starting…' : done ? 'Started' : 'Start pipeline from this card'}</button> : null}
-                <button type="button" className="btn ghost small" disabled={busy || done || !!blocked} onClick={() => (editing ? finishEdit() : setEditing(true))}>{editing ? 'Done editing' : 'Edit'}</button>
-                <span className={`note${msg && !msg.ok ? ' bad-text' : ''}`} role="status">{msg?.text ?? blocked ?? (onStart ? 'Acceptance criteria are written into the task description; the pipeline uses them to write tests and reviews.' : 'To run this task, load an iter in the iter tab (for example the code seed) and fill in its inputs; the analysis agent can do that for you in this chat.')}</span>
+                {onStart ? <button type="button" className="btn small" disabled={busy || done || !!blocked} onClick={() => void go()}>{busy ? tr('Starting…') : done ? tr('Started') : tr('Start pipeline from this card')}</button> : null}
+                <button type="button" className="btn ghost small" disabled={busy || done || !!blocked} onClick={() => (editing ? finishEdit() : setEditing(true))}>{editing ? tr('Done editing') : tr('Edit')}</button>
+                <span className={`note${msg && !msg.ok ? ' bad-text' : ''}`} role="status">{msg?.text ?? blocked ?? (onStart ? tr('Acceptance criteria are written into the task description; the pipeline uses them to write tests and reviews.') : tr('To run this task, load an iter in the iter tab (for example the code seed) and fill in its inputs; the analysis agent can do that for you in this chat.'))}</span>
             </div>
         </div>
     );
@@ -374,7 +376,7 @@ export function Chat({ issueId, sid, sessionPending = false, entries, replayed, 
             if (!e.dataTransfer?.types.includes('Files')) return;
             e.preventDefault(); setDragOver(false);
             const { files, folders } = droppedFiles(e);
-            if (folders) setErr('Only files are supported; dropping folders is not supported');
+            if (folders) setErr(tr('Only files are supported; dropping folders is not supported'));
             addFiles(files);
         },
     } : {};
@@ -403,11 +405,11 @@ export function Chat({ issueId, sid, sessionPending = false, entries, replayed, 
     // 只有最新一张续跑卡片可用;它之后已经提交过返工、流水线在跑、智能体在回答时都不可用
     const lastProposalIdx = entries.reduce((n, e, i) => (e.t === 'reply' && e.proposal ? i : n), -1);
     const landedAfter = lastProposalIdx >= 0 && entries.slice(lastProposalIdx + 1).some((e) => e.t === 'landed');
-    const blockedOf = (i: number): string | null => (i !== lastProposalIdx ? 'A newer proposal is available' : landedAfter ? 'This proposal has already been submitted for rework'
-        : pipelineLive ? 'The pipeline is running; wait for it to stop before resuming' : running ? 'The analysis agent is still replying' : null);
+    const blockedOf = (i: number): string | null => (i !== lastProposalIdx ? tr('A newer proposal is available') : landedAfter ? tr('This proposal has already been submitted for rework')
+        : pipelineLive ? tr('The pipeline is running; wait for it to stop before resuming') : running ? tr('The analysis agent is still replying') : null);
     // 任务说明卡同理:只有最新一张可启动;已经不在对话中(启动过 / 直接开跑了)就都不可用
     const lastTaskIdx = entries.reduce((n, e, i) => (e.t === 'reply' && e.task ? i : n), -1);
-    const taskBlockedOf = (i: number): string | null => (!drafting ? 'The pipeline has already started' : i !== lastTaskIdx ? 'A newer task card is available' : running ? 'The analysis agent is still replying' : null);
+    const taskBlockedOf = (i: number): string | null => (!drafting ? tr('The pipeline has already started') : i !== lastTaskIdx ? tr('A newer task card is available') : running ? tr('The analysis agent is still replying') : null);
     // 输入法选词时回车不发送。Safari 在 keydown 前就结束了 composition,isComposing 已是 false,
     // 所以另记一个标志(compositionend 后下一拍才清)并兼看 keyCode 229
     const onKey = (e: KeyboardEvent<HTMLTextAreaElement>): void => {
@@ -453,13 +455,13 @@ export function Chat({ issueId, sid, sessionPending = false, entries, replayed, 
                 return (
                     <div key={i} className={`chat-system${isNewEntry(i) ? ' is-new' : ''}`}>
                         {e.text}
-                        {e.detail ? <details><summary className="sum"><IconChevron size={12} className="chev" />View the evidence pack sent to the agent</summary><pre>{e.detail}</pre></details> : null}
+                        {e.detail ? <details><summary className="sum"><IconChevron size={12} className="chev" />{tr('View the evidence pack sent to the agent')}</summary><pre>{e.detail}</pre></details> : null}
                     </div>
                 );
             case 'user':
                 return (
                     <div key={i} className={`chat-msg human${e.via === 'guide' ? ' guide' : ''}${isNewEntry(i) ? ' is-new' : ''}`}>
-                        {e.via ? <span className="chat-via">{e.via === 'choice' ? 'Choice' : 'Guidance'}</span> : null}
+                        {e.via ? <span className="chat-via">{e.via === 'choice' ? tr('Choice') : tr('Guidance')}</span> : null}
                         {attsView(e.atts)}
                         <div className="rich-text">{textOf(e.text, e.atts)}</div>
                         <div className="msg-acts"><CopyBtn text={e.text} /></div>
@@ -467,13 +469,16 @@ export function Chat({ issueId, sid, sessionPending = false, entries, replayed, 
                 );
             case 'turn_start':
                 return <Fragment key={i}><TurnActivity events={byTurn.get(e.turn) ?? []} live={!replied.has(e.turn) && !ended.has(e.turn)} stream={live?.turn === e.turn ? live : null} onCite={onCite} canOpen={canOpen} /></Fragment>;
-            case 'reply':
+            case 'reply': {
+                // Only translate the built-in welcome message. Preserve model output verbatim.
+                const reply = e.turn === 0 && (e.text === dirGreeting('write') || e.text === dirGreeting('read'))
+                    ? translateLabel(e.text) : e.text;
                 return (
                     <div key={i} className={`chat-msg agent${isNewEntry(i) ? ' is-new' : ''}`}>
-                        <Markdown text={e.text} onCite={onCite} canOpen={canOpen} />
-                        <div className="msg-acts"><CopyBtn text={e.text} /></div>
-                        {e.inputs ? <div className="note">Iter fields filled in: {Object.entries(e.inputs).map(([k, v]) => `${k} = ${v}`).join(';')}</div> : null}
-                        {e.errors?.length ? <div className="note">Failed to parse structured blocks: {e.errors.join(';')}</div> : null}
+                        <Markdown text={reply} onCite={onCite} canOpen={canOpen} />
+                        <div className="msg-acts"><CopyBtn text={reply} /></div>
+                        {e.inputs ? <div className="note">{tr('Iter fields filled in:')} {Object.entries(e.inputs).map(([k, v]) => `${k} = ${v}`).join(';')}</div> : null}
+                        {e.errors?.length ? <div className="note">{tr('Failed to parse structured blocks:')} {e.errors.join(';')}</div> : null}
                         {e.proposal ? <ProposalCard p={e.proposal} blocked={blockedOf(i)} onResume={onResume} /> : null}
                         {e.task ? <TaskCardView c={e.task} blocked={taskBlockedOf(i)} onStart={onStartTask} /> : null}
                         {e.choice ? (
@@ -488,17 +493,18 @@ export function Chat({ issueId, sid, sessionPending = false, entries, replayed, 
                         ) : null}
                     </div>
                 );
+            }
             case 'turn_end': {
                 if (e.ok) return null;
                 // 已有更新的轮次:这是历史记录,降成灰色小字,不再当"当前错误"红着
                 const later = entries.some((x) => x.t === 'user' && x.at > e.at);
-                if (later) return <div key={i} className="chat-system">Turn {e.turn} did not finish: {e.error ?? 'Unknown reason'}</div>;
+                if (later) return <div key={i} className="chat-system">{tr('Turn')} {e.turn} {tr('did not finish:')} {e.error ?? tr('Unknown reason')}</div>;
                 // 最新一轮失败:可以把这一轮人说的话原样再发一次
                 const said = entries.find((x): x is Extract<Entry, { t: 'user' }> => x.t === 'user' && x.turn === e.turn);
                 return (
                     <div key={i} className={`chat-error${isNewEntry(i) ? ' is-new' : ''}`}>
-                        This round is unfinished: {e.error ?? 'Unknown reason'}
-                        {said && sid ? <button type="button" className="btn ghost xs chat-retry" disabled={running || sending || !!askUnavailable} onClick={() => void send(said.text, said.via, true)}>Retry</button> : null}
+                        {tr('This round is unfinished:')} {e.error ?? tr('Unknown reason')}
+                        {said && sid ? <button type="button" className="btn ghost xs chat-retry" disabled={running || sending || !!askUnavailable} onClick={() => void send(said.text, said.via, true)}>{tr('Retry')}</button> : null}
                     </div>
                 );
             }
@@ -507,12 +513,12 @@ export function Chat({ issueId, sid, sessionPending = false, entries, replayed, 
                 if (entries.findIndex((x) => x.t === 'approval' && x.id === e.id) !== i) return null;
                 const latest = [...entries].reverse().find((x): x is Extract<Entry, { t: 'approval' }> => x.t === 'approval' && x.id === e.id) ?? e;
                 const stale = e.turn !== Math.max(...entries.filter((x) => x.t === 'turn_start').map((x) => (x as { turn: number }).turn), 0);
-                const why = running ? 'The previous turn is still running; wait for it to finish' : stale ? 'This command is from an earlier turn; ask the agent to run it again' : null;
+                const why = running ? tr('The previous turn is still running; wait for it to finish') : stale ? tr('This command is from an earlier turn; ask the agent to run it again') : null;
                 return (
                     <div key={i} className={isNewEntry(i) ? 'is-new' : undefined}>
-                        <ApprovalCard a={e} status={latest.status} disabled={sid ? why : 'Session not created yet'} onApprove={async (aid) => {
+                        <ApprovalCard a={e} status={latest.status} disabled={sid ? why : tr('Session not created yet')} onApprove={async (aid) => {
                             const r = await decideApi.approve(issueId, sid!, aid);
-                            return { ok: r.ok, message: r.message ?? (r.ok ? 'Approved' : 'Failed') };
+                            return { ok: r.ok, message: r.message ?? (r.ok ? tr('Approved') : tr('Failed')) };
                         }} />
                     </div>
                 );
@@ -525,21 +531,21 @@ export function Chat({ issueId, sid, sessionPending = false, entries, replayed, 
     };
     return (
         <div className="chat">
-            <div className="chat-log" ref={logRef} onScroll={onScroll} role="log" aria-live="polite" aria-relevant="additions" aria-busy={!!sid && !replayed} aria-label="Chat with the analysis agent">
-                {!entries.length && sid && !replayed ? <Skeleton lines={5} label="Loading chat" /> : !entries.length ? (
+            <div className="chat-log" ref={logRef} onScroll={onScroll} role="log" aria-live="polite" aria-relevant="additions" aria-busy={!!sid && !replayed} aria-label={tr('Chat with the analysis agent')}>
+                {!entries.length && sid && !replayed ? <Skeleton lines={5} label={tr('Loading chat')} /> : !entries.length ? (
                     drafting ? (
                         <div className="chat-empty">
-                            <p>The pipeline has not started yet. Start by chatting with the analysis agent: it has read-only access to this repository and helps you understand the relevant code and pin down what needs to be done.</p>
-                            <p>Once the task is clear, it produces a task card. To run the task, load an iter in the iter tab (for example the code seed) and fill in its inputs; the analysis agent can do that for you in this chat.</p>
+                            <p>{tr('The pipeline has not started yet. Start by chatting with the analysis agent: it has read-only access to this repository and helps you understand the relevant code and pin down what needs to be done.')}</p>
+                            <p>{tr('Once the task is clear, it produces a task card. To run the task, load an iter in the iter tab (for example the code seed) and fill in its inputs; the analysis agent can do that for you in this chat.')}</p>
                         </div>
                     ) : (
                         <div className="chat-empty">
-                            <p>Chat with the analysis agent: it reads this task's analysis, stage artifacts, test and review reports, and run logs, helping you follow progress and diagnose why the pipeline stalled; it can also load / modify the pipeline (iter).</p>
+                            <p>{tr('Chat with the analysis agent: it reads this task\'s analysis, stage artifacts, test and review reports, and run logs, helping you follow progress and diagnose why the pipeline stalled; it can also load / modify the pipeline (iter).')}</p>
                         </div>
                     )
                 ) : null}
                 {hiddenTurns ? (
-                    <button type="button" className="link-btn chat-more" onClick={showEarlier}>Show {Math.min(WINDOW, hiddenTurns)} earlier rounds ({hiddenTurns} more)</button>
+                    <button type="button" className="link-btn chat-more" onClick={showEarlier}>{tr('Show {0} earlier rounds ({1} more)', Math.min(WINDOW, hiddenTurns), hiddenTurns)}</button>
                 ) : null}
                 {timeline.map(({ entry, i }) => {
                     const e = entry;
@@ -552,41 +558,41 @@ export function Chat({ issueId, sid, sessionPending = false, entries, replayed, 
                 {pending ? (
                     <>
                         <div className="chat-msg human sending">
-                            {pending.via ? <span className="chat-via">{pending.via === 'choice' ? 'Choice' : 'Guidance'}</span> : null}
+                            {pending.via ? <span className="chat-via">{pending.via === 'choice' ? tr('Choice') : tr('Guidance')}</span> : null}
                             {attsView(pending.atts)}
                             <div className="rich-text">{textOf(pending.text, pending.atts)}</div>
                         </div>
-                        {!running ? <div className="chat-thinking" role="status">Analysis agent is thinking…</div> : null}
+                        {!running ? <div className="chat-thinking" role="status">{tr('Analysis agent is thinking…')}</div> : null}
                     </>
                 ) : null}
             </div>
             {unseen ? (
                 <button type="button" className="chat-jump" onClick={() => toBottom(true)}>
-                    {unseen} new message(s)<IconArrowDown size={14} />
+                    {unseen} {tr('new message(s)')}<IconArrowDown size={14} />
                 </button>
             ) : null}
             {footer}
             <div className={`chat-input${dragOver ? ' drag-over' : ''}`} {...dropProps}>
                 {atts.length ? (
-                    <ul className="chat-atts" aria-label="Attachments">
+                    <ul className="chat-atts" aria-label={tr('Attachments')}>
                         {atts.map((a) => (
                             <li key={a.key} className={`chat-att ${a.state}`} title={a.error ?? a.name ?? a.file.name}>
-                                {a.preview ? <img src={a.preview} alt="" /> : <span className="chat-att-ext">{(a.file.name.split('.').pop() ?? '').slice(0, 4) || 'File'}</span>}
-                                <span className="chat-att-name">{a.state === 'err' ? `Failed: ${a.error}` : a.name ?? a.file.name}</span>
-                                {a.state === 'up' ? <progress max={1} value={a.progress} aria-label="Upload progress" /> : null}
-                                <button type="button" className="chat-att-x" aria-label={`Remove ${a.file.name}`} onClick={() => dropAtt(a.key)}>×</button>
+                                {a.preview ? <img src={a.preview} alt="" /> : <span className="chat-att-ext">{(a.file.name.split('.').pop() ?? '').slice(0, 4) || tr('File')}</span>}
+                                <span className="chat-att-name">{a.state === 'err' ? tr('Failed: {0}', a.error) : a.name ?? a.file.name}</span>
+                                {a.state === 'up' ? <progress max={1} value={a.progress} aria-label={tr('Upload progress')} /> : null}
+                                <button type="button" className="chat-att-x" aria-label={tr('Remove {0}', a.file.name)} onClick={() => dropAtt(a.key)}>×</button>
                             </li>
                         ))}
                     </ul>
                 ) : null}
-                <label htmlFor="decide-input" className="sr-only">Message to the analysis agent</label>
+                <label htmlFor="decide-input" className="sr-only">{tr('Message to the analysis agent')}</label>
                 <textarea
                     id="decide-input" ref={inputRef} rows={2} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={onKey} onPaste={onPaste}
                     onCompositionStart={() => { composing.current = true; }}
                     onCompositionEnd={() => { setTimeout(() => { composing.current = false; }, 0); }}
                     placeholder={drafting
-                        ? (!sid ? 'Tell me what you want to do, or ask about this repository' : running ? 'Agent is replying — stop it before sending another message' : 'Add context, ask about the code, or have it draft a task card')
-                        : !sid ? 'Ask directly, or click "Start chat" to let the agent summarize progress first' : running ? 'Agent is replying — stop it before sending another message' : 'Follow up, challenge, or add domain knowledge'}
+                        ? (!sid ? tr('Tell me what you want to do, or ask about this repository') : running ? tr('Agent is replying — stop it before sending another message') : tr('Add context, ask about the code, or have it draft a task card'))
+                        : !sid ? tr('Ask directly, or click "Start chat" to let the agent summarize progress first') : running ? tr('Agent is replying — stop it before sending another message') : tr('Follow up, challenge, or add domain knowledge')}
                     readOnly={sending} aria-busy={sending} disabled={askLocked}
                 />
                 <div className="chat-input-bar">
@@ -596,7 +602,7 @@ export function Chat({ issueId, sid, sessionPending = false, entries, replayed, 
                             <input ref={fileRef} type="file" multiple hidden
                                 onChange={(e) => { addFiles([...(e.target.files ?? [])]); e.target.value = ''; }} />
                             <button type="button" className="send-btn ghost" onClick={() => fileRef.current?.click()}
-                                disabled={sending || attUploading} title={'Attach files (you can also drop or paste them)'} aria-label={'Attach files'}>
+                                disabled={sending || attUploading} title={tr('Attach files (you can also drop or paste them)')} aria-label={tr('Attach files')}>
                                 <IconPaperclip />
                             </button>
                         </>
@@ -605,21 +611,21 @@ export function Chat({ issueId, sid, sessionPending = false, entries, replayed, 
                     {err ? <span className="note chat-err" role="alert" title={err}>{err}</span> : null}
                     {running ? (
                         <>
-                            {stopping ? <span className="note" role="status">{'Stopping…'}</span> : null}
+                            {stopping ? <span className="note" role="status">{tr('Stopping…')}</span> : null}
                             <button
                                 type="button" className="send-btn ghost" onClick={() => void stop()} disabled={stopping} aria-busy={stopping}
-                                title={stopping ? 'Stopping…' : 'Stop'} aria-label={stopping ? 'Stopping…' : 'Stop'}
+                                title={stopping ? tr('Stopping…') : tr('Stop')} aria-label={stopping ? tr('Stopping…') : tr('Stop')}
                             >
                                 <IconStop />
                             </button>
                         </>
                     ) : null}
                     {!sid && !text.trim() && !attNames.length ? (
-                        <button type="button" className="btn small" disabled={starting || !!askUnavailable} onClick={() => void onStart().catch((e: unknown) => setErr(e instanceof Error ? e.message : String(e)))}>{starting ? 'Starting…' : 'Start chat'}</button>
+                        <button type="button" className="btn small" disabled={starting || !!askUnavailable} onClick={() => void onStart().catch((e: unknown) => setErr(e instanceof Error ? e.message : String(e)))}>{starting ? tr('Starting…') : tr('Start chat')}</button>
                     ) : (
                         <button
                             type="button" className="send-btn" disabled={running || sending || starting || attUploading || (!text.trim() && !attNames.length)} onClick={submit}
-                            title={attUploading ? 'Attachments are still uploading' : 'Send (Enter)'} aria-label={'Send'}
+                            title={attUploading ? tr('Attachments are still uploading') : tr('Send (Enter)')} aria-label={tr('Send')}
                         >
                             <IconArrowUp />
                         </button>
@@ -628,8 +634,8 @@ export function Chat({ issueId, sid, sessionPending = false, entries, replayed, 
             </div>
             <div className="chat-hint">
                 {askUnavailable ? <span className="bad-text">{askUnavailable}</span>
-                    : drafting ? 'Read-only Q&A to understand the code and scope the task · Enter to send, Shift+Enter for a new line'
-                    : upload ? 'Chat with the analysis agent · Enter to send, Shift+Enter for a new line · paste, drop or attach files' : 'Chat with the analysis agent · Enter to send, Shift+Enter for a new line'}
+                    : drafting ? tr('Read-only Q&A to understand the code and scope the task · Enter to send, Shift+Enter for a new line')
+                    : upload ? tr('Chat with the analysis agent · Enter to send, Shift+Enter for a new line · paste, drop or attach files') : tr('Chat with the analysis agent · Enter to send, Shift+Enter for a new line')}
             </div>
         </div>
     );

@@ -1,3 +1,4 @@
+import { tr } from '../i18n';
 // 决策工位回复的 Markdown → HTML(console-polish 3.2)。纯函数,便于单测;页面上再过一遍 DOMPurify(Markdown.tsx)。
 // 安全口径:原始 HTML 一律转义成文字;链接只放行 http(s) / mailto / 站内相对路径;图片不加载,只显示替代文字。
 // [[path#片段]] 文件引用:能在右栏打开的渲染成带 data-cite 的按钮(点击由组件事件委托处理),打不开的显示等宽文件名。
@@ -31,7 +32,7 @@ function build(canOpen: (cite: string) => boolean): Marked {
       renderer(t) {
         const cite = (t as unknown as { cite: string }).cite;
         return canOpen(cite)
-          ? `<button type="button" class="cite-chip" data-cite="${esc(cite)}" title="Open in the right panel ${esc(cite)}">${esc(citeName(cite))}</button>`
+          ? `<button type="button" class="cite-chip" data-cite="${esc(cite)}" title="${tr('Open in the right panel')} ${esc(cite)}">${esc(citeName(cite))}</button>`
           : `<code class="cite-plain" title="${esc(cite)}">${esc(citeName(cite))}</code>`;
       },
     }],
@@ -46,7 +47,7 @@ function build(canOpen: (cite: string) => boolean): Marked {
       image(t: Tokens.Image) { return t.text ? `<span class="md-img-alt">[image: ${esc(t.text)}]</span>` : ''; },
       code(t: Tokens.Code) {
         const lang = (t.lang ?? '').trim().split(/\s+/)[0] ?? '';
-        return `<div class="md-code"><div class="md-code-head"><span>${esc(lang || 'code')}</span><button type="button" class="md-copy">Copy</button></div><pre><code>${esc(t.text)}</code></pre></div>`;
+        return `<div class="md-code"><div class="md-code-head"><span>${esc(lang || 'code')}</span><button type="button" class="md-copy">${tr('Copy')}</button></div><pre><code>${esc(t.text)}</code></pre></div>`;
       },
     },
   });

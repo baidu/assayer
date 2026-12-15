@@ -1,3 +1,4 @@
+import { tr, iterTitle, translateLabel, useLanguage } from '../../i18n';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { IconChevron } from '../icons';
 import { ConnLost } from '../ui';
@@ -36,24 +37,24 @@ function UnloadControl({ iter, disabled }: { iter: IterSlot; disabled?: boolean 
   };
   if (phase === 'idle') {
     return <button type="button" className="btn ghost xs" onClick={() => void start()} disabled={disabled || busy}
-      title={disabled ? 'Cannot unload while running; stop it first' : 'Unloading returns you to plain chat'}>Unload</button>;
+      title={disabled ? tr('Cannot unload while running; stop it first') : tr('Unloading returns you to plain chat')}>{tr('Unload')}</button>;
   }
   if (phase === 'confirm') {
     return (
       <span className="iter-unload-ask">
-        <span>This instance has been modified and will be lost unless saved:</span>
-        <button type="button" className="btn xs" onClick={() => setPhase('naming')}>Save as template</button>
-        <button type="button" className="btn ghost xs" onClick={iter.unload}>Unload anyway</button>
-        <button type="button" className="btn ghost xs" onClick={() => setPhase('idle')}>Cancel</button>
+        <span>{tr('This instance has been modified and will be lost unless saved:')}</span>
+        <button type="button" className="btn xs" onClick={() => setPhase('naming')}>{tr('Save as template')}</button>
+        <button type="button" className="btn ghost xs" onClick={iter.unload}>{tr('Unload anyway')}</button>
+        <button type="button" className="btn ghost xs" onClick={() => setPhase('idle')}>{tr('Cancel')}</button>
       </span>
     );
   }
   return (
     <span className="iter-unload-ask">
-      <input className="iter-name-input" placeholder="New template name (kebab-case)" value={name}
+      <input className="iter-name-input" placeholder={tr('New template name (kebab-case)')} value={name}
         onChange={(e) => setName(e.target.value)} disabled={busy} />
-      <button type="button" className="btn xs" onClick={() => void save()} disabled={busy || !name.trim()}>Save</button>
-      <button type="button" className="btn ghost xs" onClick={() => { setPhase('idle'); setName(''); setErr(null); }} disabled={busy}>Cancel</button>
+      <button type="button" className="btn xs" onClick={() => void save()} disabled={busy || !name.trim()}>{tr('Save')}</button>
+      <button type="button" className="btn ghost xs" onClick={() => { setPhase('idle'); setName(''); setErr(null); }} disabled={busy}>{tr('Cancel')}</button>
       {err ? <span className="iter-err inline">{err}</span> : null}
     </span>
   );
@@ -71,14 +72,14 @@ function windowedRunSteps(s: RunSteps, graph: GraphView | null, all: boolean): {
   const steps = win.map((w, i): LoopStep => {
     if (w.t === 'gap') return { id: `gap-${i}` as LoopStep['id'], label: gapText(w), state: w.pending ? 'pending' : 'done', note: w.ids.join(' · ').slice(0, 60) };
     const n = w.node; const b = base.get(n.id)!;
-    const note = [b.note, n.ms ? fmtElapsed(n.ms) : '', 'next' in w && w.next ? NEXT_NOTE[w.next] : ''].filter(Boolean).join(' · ');
+    const note = [b.note, n.ms ? fmtElapsed(n.ms) : '', 'next' in w && w.next ? translateLabel(NEXT_NOTE[w.next]) : ''].filter(Boolean).join(' · ');
     let segs: LoopSeg[] | undefined;
     if (n.subs?.length && (n.state === 'running' || n.state === 'failed')) {
       const subOuts = graph?.edges.filter((e) => e.from === n.subTrace?.at(-1)).map((e) => ({ to: e.to, back: e.kind === 'backTo' || e.kind === 'retry' })) ?? [];
       const sw = all ? n.subs.map((x) => ({ t: 'node' as const, node: x })) : stepWindow(n.subs, n.subTrace ?? [], n.state === 'running' ? n.subTrace?.at(-1) ?? null : null, subOuts);
       segs = sw.map((x) => (x.t === 'gap' ? { label: gapText(x), state: x.pending ? '' : 'done' } : { label: `${x.node.id}${x.node.visits > 1 ? ` ×${x.node.visits}` : ''}`, state: segState(x.node.state) }));
     }
-    return { ...b, note, ...(segs ? { segs, segTitle: `${n.id} sub-steps (${n.subs!.length})` } : {}) };
+    return { ...b, note, ...(segs ? { segs, segTitle: tr('{0} sub-steps ({1})', n.id, n.subs!.length) } : {}) };
   });
   return { steps, folded: win.some((w) => w.t === 'gap') };
 }
@@ -122,6 +123,7 @@ export function IterStrip({ iter, pipelineBacked }: { iter: IterSlot; pipelineBa
     wasRunning.current = iter.running;
   }, [iter.running]);
   useTick(iter.running);
+  const language = useLanguage();
   const view = useMemo<{ steps: LoopStep[]; folded: boolean }>(() => {
     // 进化器:代条(gen-0 … gen-N + 终选)来自进度快照;没快照 = 不画条
     if (iter.evolve) return windowedLoop(evoSteps(iter.progress, iter.running), showAll);
@@ -138,18 +140,18 @@ export function IterStrip({ iter, pipelineBacked }: { iter: IterSlot; pipelineBa
       label: s.label,
       state: nodeState(String(s.id)),
       note: s.note ?? '',
-      ...(s.segs?.length ? { segs: s.segs.map((g) => ({ label: g, state: segSt as 'done' | 'running' | '' })), segTitle: `${s.label} sub-stages` } : {}),
+      ...(s.segs?.length ? { segs: s.segs.map((g) => ({ label: g, state: segSt as 'done' | 'running' | '' })), segTitle: tr('{0} sub-stages', s.label) } : {}),
     })), showAll);
-  }, [iter.show, iter.running, iter.terminal, iter.interrupted, iter.evolve, iter.progress, iter.activeId, iter.steps, iter.graph, showAll]);
+  }, [iter.show, iter.running, iter.terminal, iter.interrupted, iter.evolve, iter.progress, iter.activeId, iter.steps, iter.graph, showAll, language]);
   if (!iter.id) return null;
-  const title = (iter.show?.nameEn || iter.show?.name || (iter.id ?? ''));   // 显示人话名字(如 Touchstone v1),id 放 title 属性备查
+  const title = iter.show ? iterTitle(iter.show) : iter.id ?? '';   // 显示人话名字(如 Touchstone v1),id 放 title 属性备查
   // 默认代码 iter 交给 S1 流水线跑(runId=issueId):真实逐阶段进度已在上方流水线进度条显示,
   // 这里只保留「已载入 X · 卸载」一行,不再画一条按运行态统一着色的重复 loop(那条还不如上面准)。
   if (pipelineBacked) {
     return (
-      <section className="iter-strip" aria-label="Loaded iter">
+      <section className="iter-strip" aria-label={tr('Loaded iter')}>
         <div className="iter-strip-head">
-          <span>Loaded <b title={iter.id}>{title}</b> · see progress in the pipeline above</span>
+          <span>{tr('Loaded')} <b title={iter.id}>{title}</b> {tr('· see progress in the pipeline above')}</span>
           <span className="spacer" />
           <UnloadControl iter={iter} />
         </div>
@@ -164,24 +166,24 @@ export function IterStrip({ iter, pipelineBacked }: { iter: IterSlot; pipelineBa
   });
   const steps = view.steps;
   return (
-    <section className={`iter-strip ${act.state}`} aria-label="iter process">
+    <section className={`iter-strip ${act.state}`} aria-label={tr('iter process')}>
       <div className="iter-strip-head">
-        <button type="button" className="icon-btn" onClick={flip} aria-expanded={open} title={open ? 'Collapse steps' : 'Expand steps'} disabled={!steps.length}>
+        <button type="button" className="icon-btn" onClick={flip} aria-expanded={open} title={open ? tr('Collapse steps') : tr('Expand steps')} disabled={!steps.length}>
           <IconChevron size={12} className={open ? 'chev open' : 'chev'} />
         </button>
         <i className={`dot ${act.state === 'running' ? 'run' : act.state === 'done' ? 'ok' : act.state === 'failed' ? 'bad' : 'mut'}`} aria-hidden="true" />
         <span className="iter-act" role="status"><b title={iter.id}>{title}</b> · {act.text}</span>
         <span className="spacer" />
-        {iter.running ? <button type="button" className="btn ghost danger xs" onClick={() => void iter.stop()}>Stop</button> : null}
+        {iter.running ? <button type="button" className="btn ghost danger xs" onClick={() => void iter.stop()}>{tr('Stop')}</button> : null}
         <UnloadControl iter={iter} disabled={iter.running} />
       </div>
       {iter.error ? <div className="iter-err">{iter.error}</div> : null}
-      <ConnLost dropped={iter.running && iter.stream.dropped} what="run log connection" />
+      <ConnLost dropped={iter.running && iter.stream.dropped} what={tr('run log connection')} />
       {open && steps.length ? (
         <div className="iter-strip-body">
           <LoopStrip steps={steps} />
           {view.folded || showAll ? (
-            <button type="button" className="btn ghost xs iter-strip-all" onClick={() => setShowAll((x) => !x)}>{showAll ? 'Show only nearby steps' : 'Show all steps'}</button>
+            <button type="button" className="btn ghost xs iter-strip-all" onClick={() => setShowAll((x) => !x)}>{showAll ? tr('Show only nearby steps') : tr('Show all steps')}</button>
           ) : null}
         </div>
       ) : null}

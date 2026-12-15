@@ -1,3 +1,4 @@
+import { tr } from '../../i18n';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { iterApi, useIterRunStream, type EvoProgress, type GraphView, type IterRunRecord, type IterRunStream, type IterShow, type RunSteps, type RunSummary } from '../../api/iter';
 import type { TerminalKind } from './WorkflowGraph';
@@ -112,13 +113,13 @@ export function useIterSlot(issueId: string): IterSlot {
         const info = await iterApi.show(next);
         const g = await iterApi.graph(next);
         setGraph(g); setId(next); setShow(info); setRunId(null);
-        setPipelineMsg(r.seeded?.reused ? `Seed ${next} already exists; reusing it (graph ${r.seeded.graphFile})` : `Initialized artifact seed ${next} from the goal (graph ${r.seeded?.graphFile ?? ''}); fill in the request to run, or load the evolver to evolve`);
+        setPipelineMsg(r.seeded?.reused ? tr('Seed {0} already exists; reusing it (graph {1})', next, r.seeded.graphFile) : tr('Initialized artifact seed {0} from the goal (graph {1}); fill in the request to run, or load the evolver to evolve', next, r.seeded?.graphFile ?? ''));
         return;
       }
       setRestored(false);
       // 策略没实现的 iter(如 seed-min 的 graph-interp)载入也跑不了,挡在入口
       const info = await iterApi.show(next);
-      if (info.loadable === false) { setError(`${next} cannot be loaded yet (iter strategy not implemented)`); return; }
+      if (info.loadable === false) { setError(tr('{0} cannot be loaded yet (iter strategy not implemented)', next)); return; }
       const g = await iterApi.graph(next);
       await iterApi.setSlot(issueId, { id: next });
       setGraph(g); setId(next); setShow(info); setRunId(null);
@@ -153,7 +154,7 @@ export function useIterSlot(issueId: string): IterSlot {
     setError(null); setPipelineMsg(null);
     try {
       const r = await iterApi.run({ iter: id, issueId, inputs: values, live: opts.live, allowUngoverned: opts.allowUngoverned, args: [] });
-      if (r.pipeline) { setPipelineMsg(r.message ?? 'Handed off to the code-fix pipeline (queue and progress are in the right pane\'s Run and Progress sections)'); setRunId(null); void fetchSlot(); }
+      if (r.pipeline) { setPipelineMsg(r.message ?? tr('Handed off to the code-fix pipeline (queue and progress are in the right pane\'s Run and Progress sections)')); setRunId(null); void fetchSlot(); }
       else if (r.runId) setRunId(r.runId);
     } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
     finally { starting.current = false; }

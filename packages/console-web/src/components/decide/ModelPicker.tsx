@@ -1,5 +1,6 @@
 // 决策工位的模型选择器(decide-model-picker):输入框右下角一个小按钮,显示当前模型 + 类型(能读图 / 只文本),
 // 点开按 能读图 / 只文本 / 不可用 / 未探测 分组;选中写进会话,下一轮生效。探测冷启动(1–2 分钟)时先显示当前模型,菜单里转圈。
+import { tr } from '../../i18n';
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { decideApi, type DecideModelInfo } from '../../api/decide';
 import type { SessionMeta } from '../../api/decide';
@@ -9,7 +10,7 @@ type List = { agentKind: string; default: string; models: DecideModelInfo[]; pro
 
 /** 能读图的模型后面带个图片标志(只文本 / 未探测的不标;分组标题里已经写明) */
 function VisionMark(): JSX.Element {
-  return <span className="model-vis" title="Vision" aria-label="Vision" role="img"><IconImage size={14} /></span>;
+  return <span className="model-vis" title={tr('Vision')} aria-label={tr('Vision')} role="img"><IconImage size={14} /></span>;
 }
 
 // 页面内缓存最近一次的清单:切换对话 / 新对话交接时选择器重挂,不再先闪一下「默认模型」、没有读图标签
@@ -71,7 +72,7 @@ export function ModelPicker({ issueId, session, readonly, onPicked, draft }: {
   const pick = async (model: string): Promise<void> => {
     if (!session) { setOpen(false); draft?.onChange(model); return; }
     setOpen(false); setBusy(true); setNote(null);
-    try { const r = await decideApi.setModel(issueId, session.sid, model); setNote(r.message ?? 'Takes effect next turn'); onPicked?.(); }
+    try { const r = await decideApi.setModel(issueId, session.sid, model); setNote(r.message ?? tr('Takes effect next turn')); onPicked?.(); }
     catch (e) { setNote(e instanceof Error ? e.message : String(e)); }
     finally { setBusy(false); setTimeout(() => setNote(null), 2500); }
   };
@@ -95,29 +96,29 @@ export function ModelPicker({ issueId, session, readonly, onPicked, draft }: {
   if (!session && !draft) return null;
   const models = list?.models ?? [];
   const groups: Array<{ title: string; items: DecideModelInfo[]; disabled?: boolean }> = [
-    { title: 'Vision', items: models.filter((m) => m.vision === 'vision') },
-    { title: 'Text only', items: models.filter((m) => m.vision === 'text') },
-    { title: 'Not probed', items: models.filter((m) => m.vision === 'unknown') },
-    { title: 'Unavailable', items: models.filter((m) => m.vision === 'unavailable'), disabled: true },
+    { title: tr('Vision'), items: models.filter((m) => m.vision === 'vision') },
+    { title: tr('Text only'), items: models.filter((m) => m.vision === 'text') },
+    { title: tr('Not probed'), items: models.filter((m) => m.vision === 'unknown') },
+    { title: tr('Unavailable'), items: models.filter((m) => m.vision === 'unavailable'), disabled: true },
   ].filter((g) => g.items.length);
   const mark = (id: string): string => (id.toLowerCase() === current.toLowerCase() ? ' ✓' : '');
   return (
     <div className="model-picker" ref={rootRef}>
       {note ? <span className="note model-note" role="status">{note}</span> : null}
       <button type="button" className={`model-btn${open ? ' on' : ''}`} onClick={() => setOpen((o) => !o)} disabled={readonly || busy}
-        title={readonly ? 'The model cannot be changed in a read-only session' : session ? 'Choose the model for this chat (takes effect next turn)' : 'Choose the model for this chat (used from the first message)'} aria-haspopup="listbox" aria-expanded={open}>
-        <span className="model-name">{busy ? 'Switching…' : (current || 'Default model')}</span>
+        title={readonly ? tr('The model cannot be changed in a read-only session') : session ? tr('Choose the model for this chat (takes effect next turn)') : tr('Choose the model for this chat (used from the first message)')} aria-haspopup="listbox" aria-expanded={open}>
+        <span className="model-name">{busy ? tr('Switching…') : (current || tr('Default model'))}</span>
         {curInfo?.vision === 'vision' ? <VisionMark /> : null}
         {readonly ? null : <IconChevron size={12} className={`chev${open ? ' open' : ''}`} />}
       </button>
       {open ? (
-        <div className="model-menu" role="listbox" aria-label="Model" ref={menuRef} onKeyDown={onMenuKey}>
-          <div className="model-menu-head">{list?.agentKind ?? session?.agentKind ?? ''}{isDefault ? ' · Default model' : ''}</div>
-          <button type="button" role="option" aria-selected={isDefault} className="model-item" onClick={() => void pick('')} title={list?.default || 'Globally configured model'}>
-            <span>Default{list?.default ? `(${list.default})` : ''}</span>{isDefault ? <span>✓</span> : null}
+        <div className="model-menu" role="listbox" aria-label={tr('Model')} ref={menuRef} onKeyDown={onMenuKey}>
+          <div className="model-menu-head">{list?.agentKind ?? session?.agentKind ?? ''}{isDefault ? ' ' + tr('· Default model') : ''}</div>
+          <button type="button" role="option" aria-selected={isDefault} className="model-item" onClick={() => void pick('')} title={list?.default || tr('Globally configured model')}>
+            <span>{tr('Default')}{list?.default ? `(${list.default})` : ''}</span>{isDefault ? <span>✓</span> : null}
           </button>
-          {error ? <div className="model-menu-note">Could not fetch the model list: {error}</div> : null}
-          {list?.probing && !models.length ? <div className="model-menu-note"><span className="spinner" /> Probing which models support vision (about 1–2 minutes the first time); you can keep using the current model meanwhile</div> : null}
+          {error ? <div className="model-menu-note">{tr('Could not fetch the model list:')} {error}</div> : null}
+          {list?.probing && !models.length ? <div className="model-menu-note"><span className="spinner" /> {tr('Probing which models support vision (about 1–2 minutes the first time); you can keep using the current model meanwhile')}</div> : null}
           {groups.map((g) => (
             <div key={g.title} className="model-group">
               <div className="model-group-title">{g.title}</div>
@@ -130,7 +131,7 @@ export function ModelPicker({ issueId, session, readonly, onPicked, draft }: {
               ))}
             </div>
           ))}
-          {list && !models.length && !list.probing ? <div className="model-menu-note">No model list is available (probing failed); the current model still works as usual.</div> : null}
+          {list && !models.length && !list.probing ? <div className="model-menu-note">{tr('No model list is available (probing failed); the current model still works as usual.')}</div> : null}
         </div>
       ) : null}
     </div>

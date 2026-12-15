@@ -1,4 +1,5 @@
 // 目录选择弹窗(open-dir-project):浏览服务器上可打开的目录(只列目录),选中回填到表单。
+import { tr } from '../../i18n';
 import { useEffect, useState } from 'react';
 import { api } from '../../api/client';
 import { Alert, Spinner } from '../ui';
@@ -47,20 +48,20 @@ export function DirPicker({ onPick, onClose }: { onPick: (dir: string) => void; 
 
     return (
         <div className="dir-picker-scrim" onClick={onClose} role="presentation">
-            <div className="dir-picker" role="dialog" aria-label="Select directory" onClick={(e) => e.stopPropagation()}>
+            <div className="dir-picker" role="dialog" aria-label={tr('Select directory')} onClick={(e) => e.stopPropagation()}>
                 <div className="dir-picker-head">
-                    <b>Select directory</b>
+                    <b>{tr('Select directory')}</b>
                     <span className="spacer" />
-                    <button type="button" className="icon-btn" onClick={onClose} title="Close" aria-label="Close"><IconClose /></button>
+                    <button type="button" className="icon-btn" onClick={onClose} title={tr('Close')} aria-label={tr('Close')}><IconClose /></button>
                 </div>
                 <div className="dir-picker-crumbs">
                     <button type="button" className="icon-btn" disabled={!list.data?.parent} onClick={() => list.data?.parent && setCur(list.data.parent)}
-                        title={list.data?.parent ? 'Up one level' : 'Already at the root directory'} aria-label="Up one level"><IconBack size={14} /></button>
+                        title={list.data?.parent ? tr('Up one level') : tr('Already at the root directory')} aria-label={tr('Up one level')}><IconBack size={14} /></button>
                     <span className="mono note">{path}</span>
                 </div>
                 <div className="dir-picker-body">
                     {list.loading ? <Spinner /> : list.error ? <Alert tone="err">{list.error}</Alert>
-                        : !list.data?.dirs.length ? <div className="note">This directory has no subdirectories (you can select it directly).</div>
+                        : !list.data?.dirs.length ? <div className="note">{tr('This directory has no subdirectories (you can select it directly).')}</div>
                             : (
                                 <ul className="dir-picker-list">
                                     {list.data.dirs.map((d) => (
@@ -70,13 +71,13 @@ export function DirPicker({ onPick, onClose }: { onPick: (dir: string) => void; 
                                             </button>
                                         </li>
                                     ))}
-                                    {list.data.truncated ? <li className="note">Too many directories; only the first 500 are listed.</li> : null}
+                                    {list.data.truncated ? <li className="note">{tr('Too many directories; only the first 500 are listed.')}</li> : null}
                                 </ul>
                             )}
                 </div>
                 <div className="dir-picker-foot">
-                    <input value={manual} onChange={(e) => setManual(e.target.value)} placeholder={path} title="You can also type a path directly" />
-                    <button type="button" className="btn" disabled={list.loading && !list.data} onClick={() => onPick(manual.trim() || path)}>Select this directory</button>
+                    <input value={manual} onChange={(e) => setManual(e.target.value)} placeholder={path} title={tr('You can also type a path directly')} />
+                    <button type="button" className="btn" disabled={list.loading && !list.data} onClick={() => onPick(manual.trim() || path)}>{tr('Select this directory')}</button>
                 </div>
             </div>
         </div>

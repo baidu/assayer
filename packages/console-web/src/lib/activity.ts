@@ -1,4 +1,5 @@
 // 载入 iter 后对话区上方的一行活动条(console-polish 12.3):在做什么 · 第几步 / 第几代 · 已用多久。纯函数,便于单测。
+import { tr, translateLabel } from '../i18n';
 import type { EvoProgress, RunSteps } from '../api/iter';
 import { PHASE_LABEL } from './evo';
 
@@ -34,27 +35,27 @@ export function activityLine(a: ActivityIn): Activity {
     const parts: string[] = [];
     if (a.evolve && p) {
       const k = Number(p.gen.replace('gen-', ''));
-      parts.push(`Generation ${k}${p.maxGens != null ? `/${p.maxGens}` : ''}`);
-      parts.push(p.phase === 'done' ? 'Wrapping up' : PHASE_LABEL[p.phase as keyof typeof PHASE_LABEL] ?? p.phase);
-      if (p.cases) parts.push(`Evaluating ${p.cases.done}/${p.cases.total} cases`);
+      parts.push(tr('Generation {0}{1}', k, p.maxGens != null ? `/${p.maxGens}` : ''));
+      parts.push(p.phase === 'done' ? tr('Wrapping up') : translateLabel(PHASE_LABEL[p.phase as keyof typeof PHASE_LABEL] ?? p.phase));
+      if (p.cases) parts.push(tr('Evaluating {0}/{1} cases', p.cases.done, p.cases.total));
     } else if (a.steps?.current) {
       const i = a.steps.nodes.findIndex((n) => n.id === a.steps!.current);
       const n = a.steps.nodes[i];
-      parts.push(`${label(a.steps.current)}${n && n.visits > 1 ? `(visit ${n.visits})` : ''}`);
-      if (i >= 0) parts.push(`Step ${i + 1}/${a.steps.nodes.length}`);
+      parts.push(`${label(a.steps.current)}${n && n.visits > 1 ? tr('(visit {0})', n.visits) : ''}`);
+      if (i >= 0) parts.push(tr('Step {0}/{1}', i + 1, a.steps.nodes.length));
     }
     const u = used(start, now);
-    if (u) parts.push(`Elapsed ${u}`);
-    return { text: `${a.restarted ? 'Running (console was restarted)' : 'Running'}${parts.length ? ` · ${parts.join(' · ')}` : ''}`, state: 'running' };
+    if (u) parts.push(tr('Elapsed {0}', u));
+    return { text: `${a.restarted ? tr('Running (console was restarted)') : tr('Running')}${parts.length ? ` · ${parts.join(' · ')}` : ''}`, state: 'running' };
   }
   const took = end !== null ? used(start, end) : '';
-  if (a.evolve && p?.final) return { text: `Completed · final pick ${p.final}${took ? ` · took ${took}` : ''}`, state: 'done' };
-  if (a.evolve && p && p.phase === 'done') return { text: `Ended · no final pick${took ? ` · took ${took}` : ''}`, state: 'failed' };
-  if (a.terminal === 'done') return { text: `Completed${took ? ` · took ${took}` : ''}`, state: 'done' };
+  if (a.evolve && p?.final) return { text: tr('Completed · final pick {0}{1}', p.final, took ? ' ' + tr('· took {0}', took) : ''), state: 'done' };
+  if (a.evolve && p && p.phase === 'done') return { text: tr('Ended · no final pick{0}', took ? ' ' + tr('· took {0}', took) : ''), state: 'failed' };
+  if (a.terminal === 'done') return { text: tr('Completed{0}', took ? ' ' + tr('· took {0}', took) : ''), state: 'done' };
   if (a.interrupted) {
     const last = a.steps?.trace?.at(-1);
-    return { text: `Interrupted${last ? ` · stopped at ${label(last)}` : ''}; resume from the chat`, state: 'failed' };
+    return { text: tr('Interrupted{0}; resume from the chat', last ? ' ' + tr('· stopped at {0}', label(last)) : ''), state: 'failed' };
   }
-  if (a.planned) return { text: 'Planned (plan only, nothing executed)', state: 'idle' };
-  return { text: 'Configure in the right panel to start', state: 'idle' };
+  if (a.planned) return { text: tr('Planned (plan only, nothing executed)'), state: 'idle' };
+  return { text: tr('Configure in the right panel to start'), state: 'idle' };
 }

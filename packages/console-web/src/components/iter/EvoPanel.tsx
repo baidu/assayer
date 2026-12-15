@@ -1,3 +1,4 @@
+import { tr, translateLabel } from '../../i18n';
 import { useEffect, useMemo, useState } from 'react';
 import { iterApi, type EvoGenDetail, type EvoGraphNode, type EvoProgress, type EvoProgressGen } from '../../api/iter';
 import { DiffView } from '../DiffView';
@@ -27,7 +28,7 @@ function EvoGraph({ nodes, expanded, onToggle }: { nodes: EvoGraphNode[]; expand
   };
   const cx = X + 140;
   return (
-    <svg className="wf-svg evo-graph" width={W} height={y + 4} viewBox={`0 0 ${W} ${y + 4}`} role="img" aria-label="iter graph for this generation (unchanged sections collapsed)">
+    <svg className="wf-svg evo-graph" width={W} height={y + 4} viewBox={`0 0 ${W} ${y + 4}`} role="img" aria-label={tr('iter graph for this generation (unchanged sections collapsed)')}>
       <defs><marker id="evo-arr" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6 Z" fill="#94a3b8" /></marker></defs>
       {placed.map((p, i) => {
         const prev = placed[i - 1];
@@ -45,9 +46,9 @@ function EvoGraph({ nodes, expanded, onToggle }: { nodes: EvoGraphNode[]; expand
           return (
             <g key={r.key} className="evo-fold" onClick={open} role="button" tabIndex={0}
               onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') open(); }}
-              aria-label={`Expand ${r.nodes.length} unchanged nodes`}>
+              aria-label={tr('Expand {0} unchanged nodes', r.nodes.length)}>
               <rect x={X} y={p.top} width={W - 2 * X} height={p.h} rx={6} fill="transparent" stroke="#cbd5e1" strokeDasharray="3 3" />
-              <text x={X + 10} y={p.top + 17} className="evo-fold-text">⋯ {r.nodes.length} unchanged nodes ({r.first} → … → {r.last}) ▸ expand</text>
+              <text x={X + 10} y={p.top + 17} className="evo-fold-text">⋯ {r.nodes.length} {tr('unchanged nodes (')}{r.first} → … → {r.last}{tr(') ▸ expand')}</text>
             </g>
           );
         }
@@ -60,8 +61,8 @@ function EvoGraph({ nodes, expanded, onToggle }: { nodes: EvoGraphNode[]; expand
               strokeWidth={st === 'unchanged' ? 1.5 : 3} strokeDasharray={st === 'removed' ? '5 4' : undefined} opacity={st === 'removed' ? 0.7 : 1} />
             {st !== 'unchanged' ? <rect x={X} y={p.top} width={6} height={p.h} rx={3} fill={color} /> : null}
             <text x={X + 14} y={p.top + 18} className="wf-node-id">{r.node.id}
-              {st !== 'unchanged' ? <tspan className="evo-state" dx={6}>{st === 'changed' ? '✎ Changed' : st === 'added' ? '+ Added' : '− Removed'}</tspan> : null}</text>
-            <text x={X + 14} y={p.top + 34} className="wf-node-sub">{[r.node.kind, r.node.detail, r.node.parent ? `under ${r.node.parent}` : ''].filter(Boolean).join(' · ')}</text>
+              {st !== 'unchanged' ? <tspan className="evo-state" dx={6}>{st === 'changed' ? tr('✎ Changed') : st === 'added' ? tr('+ Added') : tr('− Removed')}</tspan> : null}</text>
+            <text x={X + 14} y={p.top + 34} className="wf-node-sub">{[r.node.kind, r.node.detail, r.node.parent ? tr('under {0}', r.node.parent) : ''].filter(Boolean).join(' · ')}</text>
           </g>
         );
       })}
@@ -78,14 +79,14 @@ function ChangeTab({ d }: { d: EvoGenDetail }): JSX.Element {
   const g = d.graph;
   return (
     <div className="stack">
-      {d.actualMismatch ? <Alert tone="info">The changed nodes recorded by the host do not match the graph diff (reported {d.actual?.nodes.length ?? 0} / graph {g ? g.changed.length + g.added.length : 0}); rely on the diff.</Alert> : null}
+      {d.actualMismatch ? <Alert tone="info">{tr('The host reported {0} changed nodes. The graph shows {1}. Use the graph diff.', d.actual?.nodes.length ?? 0, g ? g.changed.length + g.added.length : 0)}</Alert> : null}
       {g ? (
         <>
-          <div className="note">Changed {g.changed.length} · added {g.added.length} · removed {g.removed.length} (whole graph {g.total} nodes; unchanged sections are collapsed)</div>
+          <div className="note">{tr('Changed')} {g.changed.length} {tr('· added')} {g.added.length} {tr('· removed')} {g.removed.length} {tr('(whole graph')} {g.total} {tr('nodes; unchanged sections are collapsed)')}</div>
           <EvoGraph nodes={g.nodes} expanded={expanded} onToggle={toggle} />
         </>
-      ) : <Empty>This generation has no graph yet.</Empty>}
-      {d.diff ? <><div className="panel-h">Changes in this generation vs parent</div><DiffView text={d.diff} /></> : <div className="note">{d.parent ? 'No diff (or the system has no diff command)' : 'gen-0 is the seed and has no parent'}</div>}
+      ) : <Empty>{tr('This generation has no graph yet.')}</Empty>}
+      {d.diff ? <><div className="panel-h">{tr('Changes in this generation vs parent')}</div><DiffView text={d.diff} /></> : <div className="note">{d.parent ? tr('No diff (or the system has no diff command)') : tr('gen-0 is the seed and has no parent')}</div>}
     </div>
   );
 }
@@ -98,35 +99,35 @@ function AnalysisTab({ d }: { d: EvoGenDetail }): JSX.Element {
     <div className="stack">
       {d.eval ? (
         <>
-          <KV rows={[[<span title="fit / delivered / false accept">Fitness / delivered / false accept</span>, `${d.eval.fitness} / ${d.eval.delivered} / ${d.eval.misrelease} (mean over ${d.eval.runs} runs)`]]} />
-          <div className="panel-h">Per-task outcome</div>
-          {hasScore ? <div className="note">Judge score = the host judge's 0–1 score (averaged over runs); fitness = mean score − number of false accepts.</div> : null}
-          <table className="evo-table"><thead><tr><th>Task</th><th>Outcome</th>{hasScore ? <th>Judge score</th> : null}<th>token</th><th>Wall time</th></tr></thead>
+          <KV rows={[[<span title={tr('fit / delivered / false accept')}>{tr('Fitness / delivered / false accept')}</span>, tr('{0} / {1} / {2} (mean over {3} runs)', d.eval.fitness, d.eval.delivered, d.eval.misrelease, d.eval.runs)]]} />
+          <div className="panel-h">{tr('Per-task outcome')}</div>
+          {hasScore ? <div className="note">{tr('Judge score = the host judge\'s 0–1 score (averaged over runs); fitness = mean score − number of false accepts.')}</div> : null}
+          <table className="evo-table"><thead><tr><th>{tr('Task')}</th><th>{tr('Outcome')}</th>{hasScore ? <th>{tr('Judge score')}</th> : null}<th>token</th><th>{tr('Wall time')}</th></tr></thead>
             <tbody>{d.eval.cases.map((c) => (
               <tr key={c.id}><td title={c.id}>{c.id.length > 22 ? `${c.id.slice(0, 20)}…` : c.id}</td>
-                <td>{c.outcomes.length ? c.outcomes.map((o, i) => <Pill key={i} tone={OUTCOME_TONE[o] ?? 'info'}>{OUTCOME_TEXT[o] ?? o}</Pill>) : <span className="note">—</span>}</td>
+                <td>{c.outcomes.length ? c.outcomes.map((o, i) => <Pill key={i} tone={OUTCOME_TONE[o] ?? 'info'}>{translateLabel(OUTCOME_TEXT[o] ?? o)}</Pill>) : <span className="note">—</span>}</td>
                 {hasScore ? <td className="mono">{c.score != null ? c.score.toFixed(2) : '—'}</td> : null}
                 <td className="mono">{fmtTok(c.tokens)}</td><td className="mono">{c.wallSec != null ? `${Math.round(c.wallSec)}s` : '—'}</td></tr>
             ))}</tbody></table>
         </>
-      ) : <Empty>This generation has no eval results yet.</Empty>}
+      ) : <Empty>{tr('This generation has no eval results yet.')}</Empty>}
       {cost ? (
         <>
-          <div className="panel-h">Cost analysis (parent {cost.parent ?? '?'}, top 3 cases by cost)</div>
-          {cost.items?.length ? <ul className="evo-list">{cost.items.map((it) => <li key={it.id}><b>{it.id}</b>:{it.where ?? ''}{it.why ? ` — ${it.why}` : ''}{it.rootCause ? <span className="note">Root cause: ${it.rootCause}</span> : null}</li>)}</ul> : <div className="note">Not provided by the evolver</div>}
-          {cost.missing?.length ? <Alert tone="info">Incomplete: missing {cost.missing.join('; ')}</Alert> : null}
+          <div className="panel-h">{tr('Cost analysis (parent')} {cost.parent ?? '?'}{tr(', top 3 cases by cost)')}</div>
+          {cost.items?.length ? <ul className="evo-list">{cost.items.map((it) => <li key={it.id}><b>{it.id}</b>:{it.where ?? ''}{it.why ? ` — ${it.why}` : ''}{it.rootCause ? <span className="note">{tr('Root cause:')} {it.rootCause}</span> : null}</li>)}</ul> : <div className="note">{tr('Not provided by the evolver')}</div>}
+          {cost.missing?.length ? <Alert tone="info">{tr('Incomplete: missing')} {cost.missing.join('; ')}</Alert> : null}
         </>
       ) : null}
       {d.goldAudit ? (
         <>
-          <div className="panel-h" title="gold gate audit">Gate audit against the gold patch (round {d.goldAudit.round} · tests used: {d.goldAudit.tests ?? 'base'})</div>
-          <div>{d.goldAudit.blocked.length ? <>False blocks: {d.goldAudit.blocked.length} cases: {d.goldAudit.blocked.join(', ')}</> : 'No false blocks'}</div>
-          {d.goldResponse ? <div className="note" title="Resumer response">Evolver's explanation: {String(d.goldResponse.decision ?? '—')}({String(d.goldResponse.reason ?? '')}){d.goldResponse.missing ? ' · No response' : ''}{d.goldResponse.mismatch ? ` · ${String(d.goldResponse.mismatch)}` : ''}</div> : null}
+          <div className="panel-h" title={tr('gold gate audit')}>{tr('Gate audit against the gold patch (round')} {d.goldAudit.round} {tr('· tests used:')} {d.goldAudit.tests ?? 'base'})</div>
+          <div>{d.goldAudit.blocked.length ? <>{tr('False blocks:')} {d.goldAudit.blocked.length} {tr('cases:')} {d.goldAudit.blocked.join(', ')}</> : tr('No false blocks')}</div>
+          {d.goldResponse ? <div className="note" title={tr('Resumer response')}>{tr('Evolver\'s explanation:')} {String(d.goldResponse.decision ?? '—')}({String(d.goldResponse.reason ?? '')}){d.goldResponse.missing ? ' ' + tr('· No response') : ''}{d.goldResponse.mismatch ? ` · ${String(d.goldResponse.mismatch)}` : ''}</div> : null}
         </>
       ) : null}
       {d.notes ? (
         <>
-          <button type="button" className="link-btn note" onClick={() => setNotesOpen((o) => !o)}>{notesOpen ? '▾ Collapse' : '▸ Expand'} evolver's analysis notes</button>
+          <button type="button" className="link-btn note" onClick={() => setNotesOpen((o) => !o)}>{notesOpen ? tr('▾ Collapse') : tr('▸ Expand')} {tr('evolver\'s analysis notes')}</button>
           {notesOpen ? <pre className="run-log evo-notes">{d.notes}</pre> : null}
         </>
       ) : null}
@@ -140,16 +141,16 @@ function DecisionTab({ d, defaultParent }: { d: EvoGenDetail; defaultParent?: st
   return (
     <div className="stack">
       <KV rows={[
-        ['Parent selection', <>{s(p?.parent)}{p?.parent && defaultParent && p.parent !== defaultParent ? <Pill tone="warn">Evolver override (default {defaultParent})</Pill> : null}</>],
-        ['Status', `${STATUS_PILL[d.status].text}${d.reason ? ` · ${d.reason}` : ''}`],
-        ['Actual changes', d.actual ? `${d.actual.nodes.length} nodes · ${d.actual.files.length} files` : '—'],
+        [tr('Parent selection'), <>{s(p?.parent)}{p?.parent && defaultParent && p.parent !== defaultParent ? <Pill tone="warn">{tr('Evolver override (default')} {defaultParent})</Pill> : null}</>],
+        [tr('Status'), `${translateLabel(STATUS_PILL[d.status].text)}${d.reason ? ` · ${d.reason}` : ''}`],
+        [tr('Actual changes'), d.actual ? tr('{0} nodes · {1} files', d.actual.nodes.length, d.actual.files.length) : '—'],
       ]} />
-      <div className="panel-h">Proposal</div>
+      <div className="panel-h">{tr('Proposal')}</div>
       <div className="evo-prose">{s(p?.change)}</div>
-      {p?.expected ? <><div className="note">Expected outcome</div><div className="evo-prose">{s(p.expected)}</div></> : null}
-      {p?.precheck ? <><div className="panel-h" title="Precheck / derivation check / lint">Precheck and rule checks</div><pre className="run-log">{s(p.precheck)}</pre></> : null}
-      {p?.verdict || p?.recheck ? <><div className="panel-h">Acceptance verdict</div><pre className="run-log">{s(p.verdict ?? p.recheck)}</pre></> : null}
-      {d.costAnalysis ? <div className="note">Review: {d.costAnalysis.incomplete ? 'Cost analysis incomplete; host has asked for details' : 'Cost analysis complete'}</div> : null}
+      {p?.expected ? <><div className="note">{tr('Expected outcome')}</div><div className="evo-prose">{s(p.expected)}</div></> : null}
+      {p?.precheck ? <><div className="panel-h" title={tr('Precheck / derivation check / lint')}>{tr('Precheck and rule checks')}</div><pre className="run-log">{s(p.precheck)}</pre></> : null}
+      {p?.verdict || p?.recheck ? <><div className="panel-h">{tr('Acceptance verdict')}</div><pre className="run-log">{s(p.verdict ?? p.recheck)}</pre></> : null}
+      {d.costAnalysis ? <div className="note">{tr('Review:')} {d.costAnalysis.incomplete ? tr('Cost analysis incomplete; host has asked for details') : tr('Cost analysis complete')}</div> : null}
     </div>
   );
 }
@@ -207,48 +208,48 @@ export function EvoPanel({ runId, progress, running, defaultParent, part, loadin
   // 进度快照还没取到:占位,别先闪一句「还没有终选」/「还没写进度快照」
   if (loading && !progress) return <Skeleton lines={part === 'final' ? 2 : 4} />;
   if (part === 'final') {
-    if (!progress?.final || running) return <Empty>{running ? 'Evolution is still running; results will show here once the final pick is ready.' : progress?.phase === 'done' ? 'This evolution run has no final pick.' : 'No final pick yet.'}</Empty>;
+    if (!progress?.final || running) return <Empty>{running ? tr('Evolution is still running; results will show here once the final pick is ready.') : progress?.phase === 'done' ? tr('This evolution run has no final pick.') : tr('No final pick yet.')}</Empty>;
   }
   return (
     <div className="stack">
-      {part === 'gens' ? <div className="panel-h">Evolution · generations{progress?.maxGens != null ? ` (up to ${progress.maxGens} generations)` : ''}{progress?.budget ? <span className="note" title="Budget estimate = generations × train tasks × sessions per task (production + judge)"> · budget ≈ {progress.budget.sessions} sessions ({progress.budget.gens} generations × {progress.budget.train} cases × {progress.budget.sessionsPerCase})</span> : null}</div> : null}
+      {part === 'gens' ? <div className="panel-h">{tr('Evolution · generations')}{progress?.maxGens != null ? ' ' + tr('(up to {0} generations)', progress.maxGens) : ''}{progress?.budget ? <span className="note" title={tr('Budget estimate = generations × train tasks × sessions per task (production + judge)')}> {tr('· budget ≈')} {progress.budget.sessions} {tr('sessions (')}{progress.budget.gens} {tr('generations ×')} {progress.budget.train} {tr('cases ×')} {progress.budget.sessionsPerCase})</span> : null}</div> : null}
       {part === 'final' && progress?.final && !running ? (
         <div className="evo-final">
-          <span>Final pick <b>{GEN_LABEL(progress.final)}</b></span>
+          <span>{tr('Final pick')} <b>{GEN_LABEL(progress.final)}</b></span>
           {/* test 分数、和 gen-0 的对比在下面的进化结果(EvoResult)里 */}
           {naming ? (
             <span className="iter-unload-ask">
-              <input className="iter-name-input" placeholder="New iter name (kebab-case)" value={name} onChange={(e) => setName(e.target.value)} disabled={busy} />
-              <button type="button" className="btn xs" onClick={() => void settle()} disabled={busy || !name.trim()}>Save</button>
-              <button type="button" className="btn ghost xs" onClick={() => { setNaming(false); setName(''); }} disabled={busy}>Cancel</button>
+              <input className="iter-name-input" placeholder={tr('New iter name (kebab-case)')} value={name} onChange={(e) => setName(e.target.value)} disabled={busy} />
+              <button type="button" className="btn xs" onClick={() => void settle()} disabled={busy || !name.trim()}>{tr('Save')}</button>
+              <button type="button" className="btn ghost xs" onClick={() => { setNaming(false); setName(''); }} disabled={busy}>{tr('Cancel')}</button>
             </span>
-          ) : <button type="button" className="btn xs" onClick={() => setNaming(true)}>Pin as iter</button>}
+          ) : <button type="button" className="btn xs" onClick={() => setNaming(true)}>{tr('Pin as iter')}</button>}
           {settleMsg ? <span className={`note ${settleMsg.ok ? '' : 'iter-err inline'}`}>{settleMsg.text}</span> : null}
         </div>
       ) : null}
       {part === 'final' ? null : rows.length ? (
-        <table className="evo-table"><thead><tr><th>Generation</th><th>Parent</th><th>Status</th><th title="fit">Fitness</th><th title="Δ vs parent">Vs parent</th><th>Changes</th><th>Cost</th></tr></thead>
+        <table className="evo-table"><thead><tr><th>{tr('Generation')}</th><th>{tr('Parent')}</th><th>{tr('Status')}</th><th title={tr('fit')}>{tr('Fitness')}</th><th title={tr('Δ vs parent')}>{tr('Vs parent')}</th><th>{tr('Changes')}</th><th>{tr('Cost')}</th></tr></thead>
           <tbody>{rows.map((g) => {
             const band = g.delta != null ? bandOf(g.delta, progress?.noise) : null;
             return (
               <tr key={g.gen} className={`${g.gen === selected ? 'sel' : ''} ${g.status === 'rejected' ? 'dim' : ''}`} onClick={() => setSel(g.gen)}>
                 <td><b>{GEN_LABEL(g.gen)}</b></td><td>{g.parent ? GEN_LABEL(g.parent) : '—'}</td>
-                <td><Pill tone={STATUS_PILL[g.status].tone}>{STATUS_PILL[g.status].text}</Pill>{g.reason && g.status === 'rejected' ? <span className="note" title={g.reason}> {g.reason.length > 8 ? `${g.reason.slice(0, 8)}…` : g.reason}</span> : null}</td>
-                <td className="mono" title={g.reason === 'interrupted' ? 'Eval for this generation was interrupted; the score only counts tasks that finished' : undefined}>{g.fit ?? '—'}{g.fit != null && g.reason === 'interrupted' ? <span className="note">(incomplete)</span> : null}</td>
+                <td><Pill tone={STATUS_PILL[g.status].tone}>{translateLabel(STATUS_PILL[g.status].text)}</Pill>{g.reason && g.status === 'rejected' ? <span className="note" title={g.reason}> {g.reason.length > 8 ? `${g.reason.slice(0, 8)}…` : g.reason}</span> : null}</td>
+                <td className="mono" title={g.reason === 'interrupted' ? tr('Eval for this generation was interrupted; the score only counts tasks that finished') : undefined}>{g.fit ?? '—'}{g.fit != null && g.reason === 'interrupted' ? <span className="note">{tr('(incomplete)')}</span> : null}</td>
                 <td className={`mono ${band === 'in' ? 'evo-in' : band === 'out' ? 'evo-out' : ''}`}>{g.delta != null ? fmtDelta(g.delta, progress?.noise) : '—'}</td>
                 <td className="mono">{g.nodes || '—'}</td>
                 <td className="mono">{g.tok != null ? `${fmtTok(g.tok)} · ${g.min ?? '—'}m` : '—'}</td>
               </tr>
             );
           })}</tbody></table>
-      ) : <Empty>{running ? 'The evolver has not written a progress snapshot yet…' : 'No snapshot yet.'}</Empty>}
+      ) : <Empty>{running ? tr('The evolver has not written a progress snapshot yet…') : tr('No snapshot yet.')}</Empty>}
 
       {part === 'gens' && cur ? (
         <div className="evo-current">
           <div className="evo-current-h"><b>{GEN_LABEL(cur.gen)}</b>{rows.find((g) => g.gen === cur.gen)?.parent ? <span className="note"> ← {GEN_LABEL(rows.find((g) => g.gen === cur.gen)!.parent!)}</span> : null}
-            <span className="spacer" /><span className="note">{PHASE_LABEL[cur.phase as keyof typeof PHASE_LABEL] ?? cur.phase}</span></div>
-          <div className="evo-phases">{cur.phases.map((ph) => <i key={ph} className={`evo-phase ${ph === cur.phase ? 'on' : cur.phases.indexOf(ph) < cur.phases.indexOf(cur.phase as typeof ph) ? 'done' : ''}`} title={PHASE_LABEL[ph]}>{PHASE_LABEL[ph]}</i>)}</div>
-          {cur.cases ? <div className="evo-cases"><span className="note">Evaluated {cur.cases.done}/{cur.cases.total}</span>{Object.entries(cur.cases.outcomes).map(([id, o]) => <Pill key={id} tone={OUTCOME_TONE[o] ?? 'info'}>{OUTCOME_TEXT[o] ?? o}</Pill>)}</div> : null}
+            <span className="spacer" /><span className="note">{translateLabel(PHASE_LABEL[cur.phase as keyof typeof PHASE_LABEL] ?? cur.phase)}</span></div>
+          <div className="evo-phases">{cur.phases.map((ph) => <i key={ph} className={`evo-phase ${ph === cur.phase ? 'on' : cur.phases.indexOf(ph) < cur.phases.indexOf(cur.phase as typeof ph) ? 'done' : ''}`} title={translateLabel(PHASE_LABEL[ph])}>{translateLabel(PHASE_LABEL[ph])}</i>)}</div>
+          {cur.cases ? <div className="evo-cases"><span className="note">{tr('Evaluated')} {cur.cases.done}/{cur.cases.total}</span>{Object.entries(cur.cases.outcomes).map(([id, o]) => <Pill key={id} tone={OUTCOME_TONE[o] ?? 'info'}>{translateLabel(OUTCOME_TEXT[o] ?? o)}</Pill>)}</div> : null}
           {detail?.proposal?.change ? <div className="evo-prose">{String(detail.proposal.change)}</div> : null}
         </div>
       ) : null}
@@ -257,10 +258,10 @@ export function EvoPanel({ runId, progress, running, defaultParent, part, loadin
       {part === 'gens' && selected ? (
         <>
           <div className="evo-detail-h"><b>{GEN_LABEL(selected)}</b>{detail?.parent ? <span className="note"> ← {GEN_LABEL(detail.parent)}</span> : null}
-            <Pill tone={STATUS_PILL[detail?.status ?? 'running'].tone}>{STATUS_PILL[detail?.status ?? 'running'].text}</Pill>
-            {detail?.eval ? <span className="note" title="fit">Fitness {detail.eval.fitness} · runs {detail.eval.runs}</span> : null}</div>
-          <Segmented label="Generation details" idPrefix="evo-tab" active={tab} onChange={(id) => setTab(id as Tab)}
-            items={[{ id: 'change', label: 'Changes' }, { id: 'analysis', label: 'Analysis' }, { id: 'decision', label: 'Decision' }]} />
+            <Pill tone={STATUS_PILL[detail?.status ?? 'running'].tone}>{translateLabel(STATUS_PILL[detail?.status ?? 'running'].text)}</Pill>
+            {detail?.eval ? <span className="note" title={tr('fit')}>{tr('Fitness')} {detail.eval.fitness} {tr('· runs')} {detail.eval.runs}</span> : null}</div>
+          <Segmented label={tr('Generation details')} idPrefix="evo-tab" active={tab} onChange={(id) => setTab(id as Tab)}
+            items={[{ id: 'change', label: tr('Changes') }, { id: 'analysis', label: tr('Analysis') }, { id: 'decision', label: tr('Decision') }]} />
           {!detail ? <Skeleton /> : tab === 'change' ? <ChangeTab d={detail} /> : tab === 'analysis' ? <AnalysisTab d={detail} /> : <DecisionTab d={detail} defaultParent={defaultParent} />}
         </>
       ) : null}

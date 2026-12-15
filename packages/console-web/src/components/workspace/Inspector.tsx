@@ -1,5 +1,6 @@
 // 右栏:loop 的中间产物、文件、运行状态。四个页签:运行 / 进度 / 文件 / Diff。
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { tr, translateLabel } from '../../i18n';
+import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { api, useAsync, usePoll } from '../../api/client';
 import { decideApi, NEW_SID, useDecideStream } from '../../api/decide';
@@ -12,7 +13,6 @@ import { LogView } from '../LogView';
 import { DiffView } from '../DiffView';
 import { ImageThumb, Lightbox } from '../ImagePreview';
 import { PageDocThumb, PageViewer, isPageDoc } from '../PageDoc';
-import { IterTab } from '../iter/IterTab';
 import type { IterSlot } from '../iter/useIterSlot';
 import { Alert, Confirm, Empty, KV, Pill, Segmented, Skeleton, Spinner, type Tone } from '../ui';
 import { UploadZone } from './Upload';
@@ -20,6 +20,9 @@ import { IconBack, IconChevron, IconClose, IconDownload } from '../icons';
 
 /** root:归档根(文件树里的四个)或 browse(开跑前对话引用的源码检出,不进文件树)。
  *  pending:从进度页点开时那一行的状态 —— running 时文件还没落盘是正常的,预览显示"生成中"并等它出来 */
+// Defer the workflow graphs and evolution reports until their tab is opened.
+const IterTab = lazy(() => import('../iter/IterTab').then((m) => ({ default: m.IterTab })));
+
 export interface InspectFile { root?: TreeRoot | 'browse' | 'dir'; path: string; fragment: string; pending?: 'running' | 'pending' }
 export interface InspectState { tab: 'run' | 'progress' | 'files' | 'diff' | 'iter' | 'changes'; file: InspectFile | null }
 
@@ -48,29 +51,33 @@ export function Inspector({ issueId, sid, detail, state, setState, onClose, relo
     // - 载入 iter → 始终有「迭代」表单页;
     // - 流水线型 iter 开跑后(pipelineBacked)→ 追加它声明的面板(运行/进度/文件/Diff),当前页签不动;
     // - 没载入 iter → 原逻辑(目录对话跑过流水线才出 运行/进度/文件/Diff)。
-    const PANEL_LABEL: Record<string, string> = { run: 'Run', progress: 'Progress', files: 'Files', diff: 'Diff', iter: 'iter' };
+    const PANEL_LABEL: Record<string, string> = { run: tr('Run'), progress: tr('Progress'), files: tr('Files'), diff: tr('Diff'), iter: tr('iter') };
     const pbPanels = pipelineBacked ? (iter?.show?.panels ?? ['run', 'progress', 'files', 'diff']) : [];
     // 目录对话始终有「文件」页:项目目录一层的文件(图片缩略图),跑过流水线再加 archive 树
-    const dirTabs = dirChat ? [{ id: 'changes', label: 'Changes' }, { id: 'files', label: 'Files' }] : [];
+    const dirTabs = dirChat ? [{ id: 'changes', label: tr('Changes') }, { id: 'files', label: tr('Files') }] : [];
     const itemsAll = iterOn
-        ? [{ id: 'iter', label: 'iter' }, ...pbPanels.map((p) => ({ id: p, label: PANEL_LABEL[p] ?? p })), ...dirTabs]
-        : [...dirTabs, ...((dirChat && !pipelineRan) ? [] : BASE_TABS)];
+        ? [{ id: 'iter', label: tr('iter') }, ...pbPanels.map((p) => ({ id: p, label: PANEL_LABEL[p] ?? p })), ...dirTabs]
+        : [...dirTabs, ...((dirChat && !pipelineRan) ? [] : BASE_TABS.map((tab) => ({ ...tab, label: translateLabel(tab.label) })))];
     const items = itemsAll.filter((x, i) => itemsAll.findIndex((y) => y.id === x.id) === i);
     const has = (t: InspectState['tab']): boolean => items.some((i) => i.id === t);
     return (
-        <aside className="ws-panel" aria-label="Artifacts and run status">
+        <aside className="ws-panel" aria-label={tr('Artifacts and run status')}>
             <div className="panel-head">
-                <Segmented label="Right panel" idPrefix="insp" active={state.tab} onChange={setTab} items={items} />
+                <Segmented label={tr('Right panel')} idPrefix="insp" active={state.tab} onChange={setTab} items={items} />
                 {/* 宽屏下由 issue 头部的开合按钮收起;窄屏右栏浮在上面会盖住它,才显示这个 */}
-                <button type="button" className="icon-btn panel-close" onClick={onClose} title="Collapse right panel" aria-label="Collapse right panel"><IconClose /></button>
+                <button type="button" className="icon-btn panel-close" onClick={onClose} title={tr('Collapse right panel')} aria-label={tr('Collapse right panel')}><IconClose /></button>
             </div>
             <div className="panel-body">
                 {!detail && state.tab !== 'files' && state.tab !== 'iter' && state.tab !== 'changes'
-                    ? (detail === undefined ? <Skeleton /> : <Empty>No run data yet for this task. Start it from the chat; run artifacts will show up here.</Empty>)
+                    ? (detail === undefined ? <Skeleton /> : <Empty>{tr('No run data yet for this task. Start it from the chat; run artifacts will show up here.')}</Empty>)
                     : null}
                 {/* 上次载入过 iter 的对话第一帧就停在「迭代」:槽位取回前先占位 */}
                 {state.tab === 'iter' && !iterOn ? <Skeleton /> : null}
-                {iterOn && has('iter') && iter ? panel('iter', <IterTab iter={iter} pipelineBacked={pipelineBacked} issueId={issueId} />) : null}
+                {iterOn && has('iter') && iter ? panel('iter', (
+                    <Suspense fallback={<Skeleton />}>
+                        <IterTab iter={iter} pipelineBacked={pipelineBacked} issueId={issueId} />
+                    </Suspense>
+                )) : null}
                 {dirChat ? panel('changes', <ChangesTab issueId={issueId} sid={sid} iter={iter} onOpenTab={(t) => setState({ ...state, tab: t })} />) : null}
                 {detail && has('run') ? panel('run', <RunTab issueId={issueId} d={detail} reload={reload} />) : null}
                 {detail && has('progress') ? panel('progress', <ProgressTab issueId={issueId} sid={sid} d={detail} visible={state.tab === 'progress'} onOpen={(f) => setState({ tab: 'files', file: f })} />) : null}
@@ -91,35 +98,35 @@ function RunTab({ issueId, d, reload }: { issueId: string; d: IssueDetail; reloa
     return (
         <div className="stack">
             <KV rows={[
-                ['Status', running ? `Running · pid ${d.busy?.pid}` : queued ? `Queued at position ${m.summary.queuePos}` : d.verdict ? verdictText(d.verdict).title : 'Not running'],
+                [tr('Status'), running ? tr('Running · pid {0}', d.busy?.pid) : queued ? tr('Queued at position {0}', m.summary.queuePos) : d.verdict ? verdictText(d.verdict).title : tr('Not running')],
                 // 进程表推断出来的作业 startedAt 是占位串,Date.parse 得 NaN → 退回报告里的开始时间
-                ['Started', fmtTime((running && d.busy ? Date.parse(d.busy.startedAt) : NaN) || m.summary.startedAtMs)],
-                ['Last updated', fmtTime(m.summary.updatedAtMs)],
-                ['② reached', m.summary.reachedStage ? stageLabel(m.summary.reachedStage) : '—'],
+                [tr('Start time'), fmtTime((running && d.busy ? Date.parse(d.busy.startedAt) : NaN) || m.summary.startedAtMs)],
+                [tr('Last updated'), fmtTime(m.summary.updatedAtMs)],
+                [tr('② reached'), m.summary.reachedStage ? stageLabel(m.summary.reachedStage) : '—'],
             ]} />
-            {d.verdict?.reason ? <code className="note" title="Raw pipeline verdict">{d.verdict.reason}{d.verdict.cause ? ` · ${d.verdict.cause}` : ''}</code> : null}
-            {m.summary.fail ? <Alert tone="err" title={`Failed to start · ${m.summary.fail.label}`}>{m.summary.fail.detail}<div className="note">What to do: {m.summary.fail.hint}</div></Alert> : null}
-            {m.failureAnalysis ? <Alert tone="info" title={`Failure analysis (${m.failureAnalysis.failureClass})`}>{m.failureAnalysis.basicJudgment}<div className="note">{m.failureAnalysis.reason}</div></Alert> : null}
-            {m.reworkState ? <Alert tone="info" title="Latest rework">{`Reworked from ${stageLabel(m.reworkState.fromStage)} (reached ${stageLabel(m.reworkState.reachedStage)})`}<div className="note">{m.reworkState.reason}</div></Alert> : null}
+            {d.verdict?.reason ? <code className="note" title={tr('Raw pipeline verdict')}>{d.verdict.reason}{d.verdict.cause ? ` · ${d.verdict.cause}` : ''}</code> : null}
+            {m.summary.fail ? <Alert tone="err" title={tr('Failed to start · {0}', m.summary.fail.label)}>{m.summary.fail.detail}<div className="note">{tr('What to do:')} {m.summary.fail.hint}</div></Alert> : null}
+            {m.failureAnalysis ? <Alert tone="info" title={tr('Failure analysis ({0})', m.failureAnalysis.failureClass)}>{m.failureAnalysis.basicJudgment}<div className="note">{m.failureAnalysis.reason}</div></Alert> : null}
+            {m.reworkState ? <Alert tone="info" title={tr('Latest rework')}>{tr('Reworked from {0} (reached {1})', stageLabel(m.reworkState.fromStage), stageLabel(m.reworkState.reachedStage))}<div className="note">{m.reworkState.reason}</div></Alert> : null}
             {m.resumes?.length ? (
-                <Alert tone="info" title={`Resume attempts after stalling · ${m.resumes.length}`}>
+                <Alert tone="info" title={tr('Resume attempts after stalling · {0}', m.resumes.length)}>
                     <ol>{m.resumes.map((r) => (
                         <li key={r.n}>
-                            <b>{r.by === 'human' ? 'Human' : 'Resumer'}</b>{r.fromStage ? ` · from ${stageLabel(r.fromStage)}` : ''}{r.adopted ? '' : ' · not adopted'}: {r.direction || '(no direction)'}
-                            {r.rejectReason ? <div className="note">Why it was not adopted: {r.rejectReason}</div> : null}
-                            {r.decision ? <div className="note">Automatic decision: {r.decision.question} → {r.decision.chosen} ({r.decision.rationale})</div> : null}
-                            {r.outcome ? <div className="note">After resuming: {r.outcome}</div> : null}
+                            <b>{r.by === 'human' ? tr('Human') : tr('Resumer')}</b>{r.fromStage ? tr(' · from {0}', stageLabel(r.fromStage)) : ''}{r.adopted ? '' : ' ' + tr('· not adopted')}: {r.direction || tr('(no direction)')}
+                            {r.rejectReason ? <div className="note">{tr('Why it was not adopted:')} {r.rejectReason}</div> : null}
+                            {r.decision ? <div className="note">{tr('Automatic decision:')} {r.decision.question} → {r.decision.chosen} ({r.decision.rationale})</div> : null}
+                            {r.outcome ? <div className="note">{tr('After resuming:')} {r.outcome}</div> : null}
                         </li>
                     ))}</ol>
                 </Alert>
             ) : null}
-            {m.guidance.length ? <Alert tone="info" title="Recorded human guidance"><ul>{m.guidance.map((g, i) => <li key={i}>{g}</li>)}</ul></Alert> : null}
+            {m.guidance.length ? <Alert tone="info" title={tr('Recorded human guidance')}><ul>{m.guidance.map((g, i) => <li key={i}>{g}</li>)}</ul></Alert> : null}
             {!running && !queued && !(d.draft && d.draft.state !== 'started') ? <ResumeForm issueId={issueId} onDone={reload} /> : null}
-            <h4 className="panel-h">Console log</h4>
-            {logs.data?.text?.trim() ? <LogView text={logs.data.text} maxHeight={320} /> : <Empty>{logs.data ? 'No logs yet' : 'Loading…'}</Empty>}
+            <h4 className="panel-h">{tr('Console log')}</h4>
+            {logs.data?.text?.trim() ? <LogView text={logs.data.text} maxHeight={320} /> : <Empty>{logs.data ? tr('No logs yet') : tr('Loading…')}</Empty>}
             {d.agentLog ? (
                 <details>
-                    <summary className="sum"><IconChevron size={12} className="chev" />Coding agent session</summary>
+                    <summary className="sum"><IconChevron size={12} className="chev" />{tr('Coding agent session')}</summary>
                     <LogView text={d.agentLog} maxHeight={320} />
                 </details>
             ) : null}
@@ -144,32 +151,32 @@ function ResumeForm({ issueId, onDone }: { issueId: string; onDone: () => void }
     };
     return (
         <div className="resume-form">
-            <h4 className="panel-h">Resume</h4>
+            <h4 className="panel-h">{tr('Resume')}</h4>
             <div className="field">
-                <label htmlFor="rs-from">Where to start</label>
+                <label htmlFor="rs-from">{tr('Where to start')}</label>
                 <select id="rs-from" value={from} onChange={(e) => setFrom(e.target.value)}>
-                    <option value="">Auto (rerun from the ② locating step if analysis results exist, otherwise from the beginning)</option>
+                    <option value="">{tr('Auto (rerun from the ② locating step if analysis results exist, otherwise from the beginning)')}</option>
                     {MOD_STAGES.map((s) => <option key={s} value={s}>② {stageLabel(s)}</option>)}
-                    <option value="test">③ Test (keep existing changes)</option>
-                    <option value="review">④ Review (keep existing changes and tests)</option>
+                    <option value="test">{tr('③ Test (keep existing changes)')}</option>
+                    <option value="review">{tr('④ Review (keep existing changes and tests)')}</option>
                 </select>
             </div>
             <div className="field">
-                <label htmlFor="rs-landing">After review passes</label>
+                <label htmlFor="rs-landing">{tr('After review passes')}</label>
                 <select id="rs-landing" value={landing} onChange={(e) => setLanding(e.target.value)}>
-                    <option value="off">No CR (default)</option>
-                    <option value="dryrun">Dry-run CR (dryRun)</option>
-                    <option value="real">Submit CR</option>
+                    <option value="off">{tr('No CR (default)')}</option>
+                    <option value="dryrun">{tr('Dry-run CR (dryRun)')}</option>
+                    <option value="real">{tr('Submit CR')}</option>
                 </select>
             </div>
             <div className="field">
-                <label htmlFor="rs-hint">Guidance for the pipeline (optional, injected verbatim)</label>
+                <label htmlFor="rs-hint">{tr('Guidance for the pipeline (optional, injected verbatim)')}</label>
                 <textarea id="rs-hint" value={hint} onChange={(e) => setHint(e.target.value)} rows={2} />
             </div>
             <div className="row">
                 {landing === 'real'
-                    ? <Confirm prompt="You selected \&quot;Submit CR\&quot;: a CR will actually be submitted once review passes." yes="Continue" onConfirm={submit} trigger={(arm) => <button type="button" className="btn small" disabled={busy} onClick={arm}>{busy ? 'Submitting…' : 'Resume run'}</button>} />
-                    : <button type="button" className="btn small" disabled={busy} onClick={() => void submit()}>{busy ? 'Submitting…' : 'Resume run'}</button>}
+                    ? <Confirm prompt={tr('You selected "Submit CR": a CR will actually be submitted once review passes.')} yes={tr('Continue')} onConfirm={submit} trigger={(arm) => <button type="button" className="btn small" disabled={busy} onClick={arm}>{busy ? tr('Submitting…') : tr('Resume run')}</button>} />
+                    : <button type="button" className="btn small" disabled={busy} onClick={() => void submit()}>{busy ? tr('Submitting…') : tr('Resume run')}</button>}
                 {msg ? <span className={`note ${msg.ok ? 'ok-text' : 'bad-text'}`}>{msg.text}</span> : null}
             </div>
         </div>
@@ -185,27 +192,27 @@ function QueueCard({ q }: { q: QueueView }): JSX.Element {
         : <span>{e.title}</span>);
     return (
         <div className="queue-card">
-            <h4 className="panel-h">Queued · position {q.pos}</h4>
-            <div className="note">The pipeline runs one task at a time; this one starts automatically when its turn comes.</div>
+            <h4 className="panel-h">{tr('Queued · position')} {q.pos}</h4>
+            <div className="note">{tr('The pipeline runs one task at a time; this one starts automatically when its turn comes.')}</div>
             {q.running ? (
                 <div className="queue-sec">
-                    <div className="queue-label">Running</div>
+                    <div className="queue-label">{tr('Running')}</div>
                     <div className="queue-item"><Spinner />{name(q.running)}</div>
                     <div className="note">
                         <code>{q.running.runId}</code>
-                        {q.running.startedAtMs ? ` · running for ${fmtDuration(Date.now() - q.running.startedAtMs)}` : ''}
+                        {q.running.startedAtMs ? ' ' + tr('· running for {0}', fmtDuration(Date.now() - q.running.startedAtMs)) : ''}
                     </div>
-                    {q.running.external ? <div className="note">This job was started from the command line, not from the console (start time unknown).</div> : null}
+                    {q.running.external ? <div className="note">{tr('This job was started from the command line, not from the console (start time unknown).')}</div> : null}
                 </div>
-            ) : <div className="note">The previous task just finished; this one is up next.</div>}
+            ) : <div className="note">{tr('The previous task just finished; this one is up next.')}</div>}
             {q.ahead.length ? (
                 <div className="queue-sec">
-                    <div className="queue-label">{q.ahead.length} items ahead of it</div>
+                    <div className="queue-label">{q.ahead.length} {tr('items ahead of it')}</div>
                     <ol className="queue-list">
                         {q.ahead.map((e) => (
                             <li key={e.runId}>
                                 {name(e)}
-                                <div className="note"><code>{e.runId}</code>{e.enqueuedAtMs ? ` · enqueued ${fmtTime(e.enqueuedAtMs)}` : ''}</div>
+                                <div className="note"><code>{e.runId}</code>{e.enqueuedAtMs ? tr(' · enqueued {0}', fmtTime(e.enqueuedAtMs)) : ''}</div>
                             </li>
                         ))}
                     </ol>
@@ -227,9 +234,9 @@ function RowList({ rows, onOpen, stale }: { rows: StageRow[]; onOpen?: (f: Inspe
                 <li key={r.key ?? i} className={r.state}>
                     <div className="row-list-top">
                         <span className="row-list-name">{r.state === 'running' ? <Spinner /> : null}{r.name}</span>
-                        <Pill tone={(r.badgeCls as Tone | undefined) ?? STATE_TONE[r.state] ?? 'mut'}>{badgeLabel(r.badgeText) ?? STATE_LABEL[r.state] ?? r.state}</Pill>
+                        <Pill tone={(r.badgeCls as Tone | undefined) ?? STATE_TONE[r.state] ?? 'mut'}>{badgeLabel(r.badgeText) ?? translateLabel(STATE_LABEL[r.state] ?? r.state)}</Pill>
                         {openable(r.artifactRel) && onOpen ? (
-                            <button type="button" className="link-btn" onClick={() => onOpen({ path: r.artifactRel!, fragment: '', ...(r.state === 'running' || r.state === 'pending' ? { pending: r.state } : {}) })}>Artifact</button>
+                            <button type="button" className="link-btn" onClick={() => onOpen({ path: r.artifactRel!, fragment: '', ...(r.state === 'running' || r.state === 'pending' ? { pending: r.state } : {}) })}>{tr('Artifact')}</button>
                         ) : <span />}
                     </div>
                     {r.note ? <div className="note">{r.note}</div> : null}
@@ -254,49 +261,49 @@ function DraftProgressView({ issueId, sid, d, visible }: { issueId: string; sid?
     const triaging = d.draft?.state === 'triage' && !t;
     return (
         <div className="stack">
-            <h4 className="panel-h">{triaging || p.running ? <Spinner /> : null}Analysis chat</h4>
+            <h4 className="panel-h">{triaging || p.running ? <Spinner /> : null}{tr('Analysis chat')}</h4>
             <ul className="row-list">
                 <li className={triaging ? 'running' : 'done'}>
                     <div className="row-list-top">
-                        <span className="row-list-name">{triaging ? <Spinner /> : null}Checking whether the task is clear</span>
-                        {triaging ? <Pill tone="run">Assessing</Pill>
-                            : t?.error ? <Pill tone="warn">Undetermined</Pill>
-                                : <Pill tone={t?.verdict === 'ready' ? 'ok' : 'info'}>{t?.verdict === 'ready' ? 'Ready to start' : 'Chat first'}</Pill>}
+                        <span className="row-list-name">{triaging ? <Spinner /> : null}{tr('Checking whether the task is clear')}</span>
+                        {triaging ? <Pill tone="run">{tr('Assessing')}</Pill>
+                            : t?.error ? <Pill tone="warn">{tr('Undetermined')}</Pill>
+                                : <Pill tone={t?.verdict === 'ready' ? 'ok' : 'info'}>{t?.verdict === 'ready' ? tr('Ready to start') : tr('Chat first')}</Pill>}
                         <span />
                     </div>
-                    <div className="note">{triaging ? 'Reads the description and codebase; starts right away if the task is clear, otherwise opens a chat first.' : t?.error ?? t?.reason ?? ''}</div>
+                    <div className="note">{triaging ? tr('Reads the description and codebase; starts right away if the task is clear, otherwise opens a chat first.') : t?.error ?? t?.reason ?? ''}</div>
                     {t?.missing.length ? <ul className="note-list">{t.missing.map((m, i) => <li key={i}>{m}</li>)}</ul> : null}
                 </li>
                 <li className={p.running ? 'running' : 'done'}>
                     <div className="row-list-top">
                         <span className="row-list-name">
                             {p.running ? <Spinner /> : null}
-                            {!session ? 'Analysis session' : p.running ? `Turn ${p.turn} · researching · ${p.toolCount} tool calls` : p.turn ? `Turn ${p.turn} answered · ${p.totalTools} tool calls in total` : 'Analysis session'}
+                            {!session ? tr('Analysis session') : p.running ? tr('Turn {0} · researching · {1} tool calls', p.turn, p.toolCount) : p.turn ? tr('Turn {0} answered · {1} tool calls in total', p.turn, p.totalTools) : tr('Analysis session')}
                         </span>
-                        {!session ? <Pill tone="mut">Not started</Pill> : p.running ? <Pill tone="run">Answering</Pill> : p.error ? <Pill tone="bad">Turn incomplete</Pill> : <Pill tone="mut">Answered</Pill>}
+                        {!session ? <Pill tone="mut">{tr('Not started')}</Pill> : p.running ? <Pill tone="run">{tr('Answering')}</Pill> : p.error ? <Pill tone="bad">{tr('Turn incomplete')}</Pill> : <Pill tone="mut">{tr('Answered')}</Pill>}
                         <span />
                     </div>
-                    {!session ? <div className="note">No chat has started yet.</div> : null}
-                    {p.tools.length && p.running ? <ol className="tool-list" aria-label="Recent tool calls">{p.tools.map((x, i) => <li key={i} title={x}>{x}</li>)}</ol> : null}
+                    {!session ? <div className="note">{tr('No chat has started yet.')}</div> : null}
+                    {p.tools.length && p.running ? <ol className="tool-list" aria-label={tr('Recent tool calls')}>{p.tools.map((x, i) => <li key={i} title={x}>{x}</li>)}</ol> : null}
                     {p.lastText ? <div className="note">{p.lastText}</div> : null}
                     {p.error ? <div className="note bad-text">{p.error}</div> : null}
-                    {!p.running && p.lastReplyAt ? <div className="note">Last reply at {fmtTime(p.lastReplyAt)}</div> : null}
+                    {!p.running && p.lastReplyAt ? <div className="note">{tr('Last reply at')} {fmtTime(p.lastReplyAt)}</div> : null}
                 </li>
                 <li className={p.task ? 'done' : 'pending'}>
                     <div className="row-list-top">
-                        <span className="row-list-name">Task card</span>
-                        {p.task ? <Pill tone="ok">Provided</Pill> : <Pill tone="mut">Not yet</Pill>}
+                        <span className="row-list-name">{tr('Task card')}</span>
+                        {p.task ? <Pill tone="ok">{tr('Provided')}</Pill> : <Pill tone="mut">{tr('Not yet')}</Pill>}
                         <span />
                     </div>
                     <div className="note">
                         {p.task
-                            ? `${p.task.title}${p.task.kind ? `(${p.task.kind === 'bug' ? 'Bug fix' : 'New feature'})` : ''} · ${p.task.acceptance.length} acceptance criteria. Confirm them in the chat (you can edit first), then start the pipeline.`
-                            : 'Provided once the agent considers the task clear enough.'}
+                            ? tr('{0}{1} · {2} acceptance criteria. Confirm them in the chat (you can edit first), then start the pipeline.', p.task.title, p.task.kind ? `(${p.task.kind === 'bug' ? tr('Bug fix') : tr('New feature')})` : '', p.task.acceptance.length)
+                            : tr('Provided once the agent considers the task clear enough.')}
                     </div>
                 </li>
             </ul>
-            <h4 className="panel-h">Pipeline</h4>
-            <span className="note">No run yet. Load an iter in the iter tab and start it; run progress will appear here.</span>
+            <h4 className="panel-h">{tr('Pipeline')}</h4>
+            <span className="note">{tr('No run yet. Load an iter in the iter tab and start it; run progress will appear here.')}</span>
         </div>
     );
 }
@@ -307,8 +314,8 @@ function SectionHead({ title, live, empty, phase = [] }: { title: string; live: 
         <>
             <h4 className="panel-h">{live.running ? <Spinner /> : null}{title}</h4>
             {/* 在跑时按小阶段列行(与顶部小格同一份 phases);拿不到小阶段才只写"正在生成…" */}
-            {phase.length ? <RowList rows={phase} /> : live.running && empty ? <span className="note">Generating…</span> : null}
-            {live.stale ? <span className="note">{live.running ? 'Rerunning; the results below are from the previous round.' : 'This round has not reached this stage yet; the results below are from the previous round.'}</span> : null}
+            {phase.length ? <RowList rows={phase} /> : live.running && empty ? <span className="note">{tr('Generating…')}</span> : null}
+            {live.stale ? <span className="note">{live.running ? tr('Rerunning; the results below are from the previous round.') : tr('This round has not reached this stage yet; the results below are from the previous round.')}</span> : null}
         </>
     );
 }
@@ -326,35 +333,35 @@ function ProgressTab({ issueId, sid, d, onOpen, visible }: { issueId: string; si
             {d.queueView ? <QueueCard q={d.queueView} /> : null}
             {d.analysisRows?.length ? (
                 <>
-                    <h4 className="panel-h">{d.analysisRows.some((r) => r.state === 'running') ? <Spinner /> : null}① Analyze issue</h4>
+                    <h4 className="panel-h">{d.analysisRows.some((r) => r.state === 'running') ? <Spinner /> : null}{tr('① Analyze issue')}</h4>
                     <RowList rows={d.analysisRows} onOpen={onOpen} />
-                    {d.analysisGate?.fromLog ? <div className="note">This run did not record rejection reasons per item (only field names); see the logs in the "Run" tab.</div> : null}
+                    {d.analysisGate?.fromLog ? <div className="note">{tr('This run did not record rejection reasons per item (only field names); see the logs in the "Run" tab.')}</div> : null}
                 </>
             ) : null}
-            <h4 className="panel-h">{modRunning ? <Spinner /> : null}② Modify · inner loop</h4>
-            {p.modRows.length ? <RowList rows={p.modRows} onOpen={onOpen} /> : <span className="note">No stage artifacts yet.</span>}
-            <SectionHead title="③ Test" live={p.test} empty={!d.test.rows.length} phase={phaseRows(d.phases?.test, p.test.running)} />
-            {d.test.rows.length ? <RowList rows={d.test.rows} stale={p.test.stale} /> : p.test.running ? null : <span className="note">No test report yet.</span>}
-            {d.test.triage ? <div className="note">Attribution {d.test.triage.owner ?? '—'}: {d.test.triage.reason ?? ''}</div> : null}
-            <SectionHead title="④ Review" live={p.review} empty={!review.report} phase={phaseRows(d.phases?.review, p.review.running)} />
+            <h4 className="panel-h">{modRunning ? <Spinner /> : null}{tr('② Modify · inner loop')}</h4>
+            {p.modRows.length ? <RowList rows={p.modRows} onOpen={onOpen} /> : <span className="note">{tr('No stage artifacts yet.')}</span>}
+            <SectionHead title={tr('③ Test')} live={p.test} empty={!d.test.rows.length} phase={phaseRows(d.phases?.test, p.test.running)} />
+            {d.test.rows.length ? <RowList rows={d.test.rows} stale={p.test.stale} /> : p.test.running ? null : <span className="note">{tr('No test report yet.')}</span>}
+            {d.test.triage ? <div className="note">{tr('Attribution')} {d.test.triage.owner ?? '—'}: {d.test.triage.reason ?? ''}</div> : null}
+            <SectionHead title={tr('④ Review')} live={p.review} empty={!review.report} phase={phaseRows(d.phases?.review, p.review.running)} />
             {review.report ? (
                 <div className={p.review.stale ? 'stale' : undefined}>
                     <ul className="row-list">
-                        {([['Rule checks', review.rule], ['Agent review', review.cross], ['Test fairness', review.fairness]] as const).map(([n, v]) => (
+                        {([[tr('Rule checks'), review.rule], [tr('Agent review'), review.cross], [tr('Test fairness'), review.fairness]] as const).map(([n, v]) => (
                             <li key={n}>
                                 <div className="row-list-top"><span className="row-list-name">{n}</span><Pill tone={v.verdict === 'pass' ? 'ok' : v.verdict === 'na' ? 'mut' : 'bad'}>{badgeLabel(v.label)}</Pill><span /></div>
                                 {v.reason ? <div className="note">{v.reason}</div> : null}
                             </li>
                         ))}
                     </ul>
-                    <div className="note">Implementation: {review.landing.label}</div>
+                    <div className="note">{tr('Implementation:')} {review.landing.label}</div>
                     {review.findings.length ? (
                         <>
-                            <h4 className="panel-h">Review comments ({review.findings.length})</h4>
+                            <h4 className="panel-h">{tr('Review comments (')}{review.findings.length})</h4>
                             <ul className="row-list">
                                 {review.findings.map((f, i) => (
                                     <li key={i}>
-                                        <div className="row-list-top"><span className="row-list-name">{f.dimension ?? '—'} <span className="note">· {f.ownerLabel}</span></span><Pill tone={(f.severity ?? 0) >= 3 ? 'bad' : 'mut'}>Severity {f.severity ?? '—'}</Pill><span /></div>
+                                        <div className="row-list-top"><span className="row-list-name">{f.dimension ?? '—'} <span className="note">· {f.ownerLabel}</span></span><Pill tone={(f.severity ?? 0) >= 3 ? 'bad' : 'mut'}>{tr('Severity')} {f.severity ?? '—'}</Pill><span /></div>
                                         <div>{f.issue ?? f.evidence ?? '—'}</div>
                                         {f.suggestion ? <div className="note">{f.suggestion}</div> : null}
                                     </li>
@@ -363,7 +370,7 @@ function ProgressTab({ issueId, sid, d, onOpen, visible }: { issueId: string; si
                         </>
                     ) : null}
                 </div>
-            ) : p.review.running ? null : <span className="note">No review report yet.</span>}
+            ) : p.review.running ? null : <span className="note">{tr('No review report yet.')}</span>}
         </div>
     );
 }
@@ -424,7 +431,7 @@ function DirFiles({ issueId, onOpen }: { issueId: string; onOpen: (f: InspectFil
     // 换层时先留着上一层的内容(别闪骨架),新的一层到了再换
     const data = l.data && (l.data.sub ?? '') === sub ? l.data : null;
     const shown = data ?? l.data;
-    if (l.error) return <Alert tone="err">{l.error}{sub ? <button type="button" className="link-btn" onClick={() => setSub('')}>Back to project directory</button> : null}</Alert>;
+    if (l.error) return <Alert tone="err">{l.error}{sub ? <button type="button" className="link-btn" onClick={() => setSub('')}>{tr('Back to project directory')}</button> : null}</Alert>;
     if (!shown) return <Skeleton />;
     const url = (rel: string, extra: string): string => `/api/file?kind=issue&id=${encodeURIComponent(issueId)}&root=dir&path=${encodeURIComponent(rel)}${extra}`;
     const relOf = (f: { name: string; rel?: string }): string => f.rel ?? f.name;
@@ -438,12 +445,12 @@ function DirFiles({ issueId, onOpen }: { issueId: string; onOpen: (f: InspectFil
     return (
         <UploadZone target={{ issueId }} onUploaded={l.reload}>
             <div className={`stack${data ? '' : ' dir-loading'}`}>
-                <nav className="dir-crumbs note" aria-label="Current directory">
-                    <button type="button" className="link-btn" onClick={() => setSub('')} disabled={!sub}>Project directory</button>
+                <nav className="dir-crumbs note" aria-label={tr('Current directory')}>
+                    <button type="button" className="link-btn" onClick={() => setSub('')} disabled={!sub}>{tr('Project directory')}</button>
                     {crumbs.map((c, i) => <span key={i}> / <button type="button" className="link-btn" onClick={() => setSub(crumbs.slice(0, i + 1).join('/'))} disabled={i === crumbs.length - 1}>{c}</button></span>)}
-                    {sub ? <span className="note">(uploaded files are placed at the top level of the project directory)</span> : null}
+                    {sub ? <span className="note">{tr('(uploaded files are placed at the top level of the project directory)')}</span> : null}
                 </nav>
-                {!shown.files.length && !dirs.length ? <Empty>{sub ? 'This directory is empty.' : 'There are no files in the project directory.'}</Empty> : null}
+                {!shown.files.length && !dirs.length ? <Empty>{sub ? tr('This directory is empty.') : tr('There are no files in the project directory.')}</Empty> : null}
                 {dirs.length ? (
                     <ul className="tree">
                         {dirs.map((d) => <li key={d.rel}><button type="button" className="tree-file dir-row" onClick={() => setSub(d.rel)} title={d.rel}><span>{d.name}/</span><span className="note">›</span></button></li>)}
@@ -462,7 +469,7 @@ function DirFiles({ issueId, onOpen }: { issueId: string; onOpen: (f: InspectFil
                         ))}
                     </ul>
                 ) : null}
-                {shown.truncated ? <span className="note">Too many items at this level; only the first 500 are listed.</span> : null}
+                {shown.truncated ? <span className="note">{tr('Too many items at this level; only the first 500 are listed.')}</span> : null}
             </div>
         </UploadZone>
     );
@@ -474,7 +481,7 @@ function FilesTab({ issueId, file, dirChat, onOpen }: { issueId: string; file: I
     if (file) {
         return (
             <div className="stack">
-                <button type="button" className="link-btn with-ic" onClick={() => onOpen(null)}><IconBack size={14} />All files</button>
+                <button type="button" className="link-btn with-ic" onClick={() => onOpen(null)}><IconBack size={14} />{tr('All files')}</button>
                 <FilePreview issueId={issueId} file={file} />
             </div>
         );
@@ -482,17 +489,17 @@ function FilesTab({ issueId, file, dirChat, onOpen }: { issueId: string; file: I
     if (dirChat && !roots.size && !tree.error) return <DirFiles issueId={issueId} onOpen={(f) => onOpen(f)} />;
     if (tree.error) return <Alert tone="err">{tree.error}</Alert>;
     if (!tree.data) return <Skeleton />;
-    if (!roots.size) return <Empty>No artifacts yet.</Empty>;
+    if (!roots.size) return <Empty>{tr('No artifacts yet.')}</Empty>;
     return (
         <div className="stack">
             {dirChat ? <DirFiles issueId={issueId} onOpen={(f) => onOpen(f)} /> : null}
             {[...roots.entries()].map(([root, dir]) => (
                 <details key={root} open>
-                    <summary className="sum"><IconChevron size={12} className="chev" /><b className="mono">{root}/</b><span className="note">{ROOT_NOTE[root]}</span></summary>
+                    <summary className="sum"><IconChevron size={12} className="chev" /><b className="mono">{root}/</b><span className="note">{translateLabel(ROOT_NOTE[root])}</span></summary>
                     <DirView dir={dir} onOpen={(e) => onOpen({ root: e.root, path: e.path, fragment: '' })} />
                 </details>
             ))}
-            {tree.data.truncated ? <span className="note">Too many files; only the first 3000 are listed.</span> : null}
+            {tree.data.truncated ? <span className="note">{tr('Too many files; only the first 3000 are listed.')}</span> : null}
         </div>
     );
 }
@@ -520,7 +527,7 @@ function FilePreview({ issueId, file }: { issueId: string; file: InspectFile }):
             if (!r.ok) throw new Error(j.error ?? `HTTP ${r.status}`);
             return j;
         } catch (e) {
-            if (ac.signal.aborted) throw new Error('Load timed out (no response after 20s): the console may be restarting. Click "Retry" or refresh the page.');
+            if (ac.signal.aborted) throw new Error(tr('Load timed out (no response after 20s): the console may be restarting. Click "Retry" or refresh the page.'));
             throw e;
         } finally { clearTimeout(timer); }
     }, [q]);
@@ -550,31 +557,31 @@ function FilePreview({ issueId, file }: { issueId: string; file: InspectFile }):
     const size = (f.data as { size?: number } | undefined)?.size;
     const text = (f.data?.text ?? '') + (extra?.text ?? '');
     const at = file.fragment ? text.indexOf(file.fragment) : -1;
-    const imgBody = imgErr ? <Alert tone="err">Image cannot be previewed: {file.path}</Alert>
+    const imgBody = imgErr ? <Alert tone="err">{tr('Image cannot be previewed:')} {file.path}</Alert>
         : <img className="fit" src={`/api/file?${q}&raw=1`} alt={file.path} onClick={() => setBig(true)} onError={() => setImgErr(true)} />;
     const docBody = <PageViewer pagesUrl={`/api/file?${q}&pages=1`} name={file.path.split('/').pop() ?? file.path} sub={file.path} download={`/api/file?${q}&download=1`}
-        renderFallback={<div className="stack"><Alert tone="err">This document cannot be previewed page by page (the rendering environment may be missing or the file may be corrupt).</Alert><a className="link-btn" href={`/api/file?${q}&download=1`}>Download original file</a></div>} />;
-    const body = isDoc ? docBody : isImg ? imgBody : waiting ? <Empty><Spinner /> Generating; it will appear automatically once ready.</Empty>
-        : missing && file.pending === 'pending' ? <Empty>This stage has not run yet, so there is no artifact.</Empty>
-            : missing ? <Alert tone="err">File does not exist: {file.path}</Alert>
+        renderFallback={<div className="stack"><Alert tone="err">{tr('This document cannot be previewed page by page (the rendering environment may be missing or the file may be corrupt).')}</Alert><a className="link-btn" href={`/api/file?${q}&download=1`}>{tr('Download original file')}</a></div>} />;
+    const body = isDoc ? docBody : isImg ? imgBody : waiting ? <Empty><Spinner /> {tr('Generating; it will appear automatically once ready.')}</Empty>
+        : missing && file.pending === 'pending' ? <Empty>{tr('This stage has not run yet, so there is no artifact.')}</Empty>
+            : missing ? <Alert tone="err">{tr('File does not exist:')} {file.path}</Alert>
                 : f.loading && !f.data ? <Skeleton lines={8} />
-                    : f.error ? <Alert tone="err">{f.error}<button type="button" className="link-btn" onClick={f.reload}>Retry</button></Alert>
+                    : f.error ? <Alert tone="err">{f.error}<button type="button" className="link-btn" onClick={f.reload}>{tr('Retry')}</button></Alert>
                         : <>
                             <pre>{at < 0 ? text : <>{text.slice(0, at)}<mark>{file.fragment}</mark>{text.slice(at + file.fragment.length)}</>}</pre>
                             {next != null ? (
                                 <button type="button" className="btn ghost small file-more" onClick={() => void loadMore()} disabled={loadingMore}>
-                                    {loadingMore ? 'Loading…' : `Load more (showing ${fmtSize(next)}${size ? ` / ${fmtSize(size)}` : ''})`}
+                                    {loadingMore ? tr('Loading…') : tr('Load more (showing {0}{1})', fmtSize(next), size ? ` / ${fmtSize(size)}` : '')}
                                 </button>
                             ) : null}
                         </>;
     return (
         <div className="file-preview">
             <div className="row">
-                <span className="mono note">{file.root ? `${file.root}/` : ''}{file.path}{f.data?.truncated && next != null ? '(only the first part is shown)' : ''}</span>
+                <span className="mono note">{file.root ? `${file.root}/` : ''}{file.path}{f.data?.truncated && next != null ? tr('(only the first part is shown)') : ''}</span>
                 <span className="spacer" />
-                {missing ? null : <a className="icon-btn" href={`/api/file?${q}&download=1`} title="Download" aria-label="Download"><IconDownload /></a>}
+                {missing ? null : <a className="icon-btn" href={`/api/file?${q}&download=1`} title={tr('Download')} aria-label={tr('Download')}><IconDownload /></a>}
             </div>
-            {file.fragment && f.data && !missing && at < 0 ? <div className="note">Fragment not found: "{file.fragment}"</div> : null}
+            {file.fragment && f.data && !missing && at < 0 ? <div className="note">{tr('Fragment not found: "')}{file.fragment}"</div> : null}
             {body}
             {big ? <Lightbox src={`/api/file?${q}&raw=1`} alt={file.path.split('/').pop() ?? file.path} sub={`${file.root ? `${file.root}/` : ''}${file.path}`} onClose={() => setBig(false)} /> : null}
         </div>
@@ -589,14 +596,14 @@ function DiffTab({ d }: { d: IssueDetail }): JSX.Element {
             <div className="stack">
                 {d.review.crDiffs.map((c, i) => (
                     <div key={i}>
-                        <div className="note">Delivered · {c.subrepo} · {c.kind} → {c.branch}</div>
+                        <div className="note">{tr('Delivered ·')} {c.subrepo} · {c.kind} → {c.branch}</div>
                         <DiffView text={c.diff} />
                     </div>
                 ))}
             </div>
         );
     }
-    return d.mod.diff ? <DiffView text={d.mod.diff} /> : <Empty>No diff yet.</Empty>;
+    return d.mod.diff ? <DiffView text={d.mod.diff} /> : <Empty>{tr('No diff yet.')}</Empty>;
 }
 
 
@@ -607,24 +614,24 @@ function ChangesTab({ issueId, sid, iter, onOpenTab }: { issueId: string; sid?: 
     // 跑着 / 跑过 iter:产物与 iter 改动在「文件」「迭代」页,这里只指路;下面列的是目录里人 / agent 的改动
     const run = iter?.runId ? (
         <div className="note run-hint">
-            {iter.evolve ? <>Evolve run <code>{iter.runId}</code>: see the generation details on the iter tab for the changes made to iter in each generation</> : <>Run <code>{iter.runId}</code> artifacts are on the "Files" tab (archive/iter-runs/{iter.runId}/artifact/)</>}
-            {onOpenTab ? <> · <button type="button" className="link-btn" onClick={() => onOpenTab(iter.evolve ? 'iter' : 'files')}>View</button></> : null}
+            {iter.evolve ? <>{tr('Evolve run')} <code>{iter.runId}</code>{tr(': see the generation details on the iter tab for the changes made to iter in each generation')}</> : <>{tr('Run')} <code>{iter.runId}</code> {tr('artifacts are on the "Files" tab (archive/iter-runs/')}{iter.runId}/artifact/)</>}
+            {onOpenTab ? <> · <button type="button" className="link-btn" onClick={() => onOpenTab(iter.evolve ? 'iter' : 'files')}>{tr('View')}</button></> : null}
         </div>
     ) : null;
     if (c.error) return <Alert tone="err">{c.error}</Alert>;
     if (!c.data) return <Skeleton />;
-    if (!c.data.git) return <>{run}<Empty>Not a git repository, so changes in the directory cannot be tracked.</Empty></>;
-    if (!c.data.files.length) return <>{run}<Empty>{run ? 'No other changes in the directory.' : 'No changes in this chat yet.'}</Empty></>;
+    if (!c.data.git) return <>{run}<Empty>{tr('Not a git repository, so changes in the directory cannot be tracked.')}</Empty></>;
+    if (!c.data.files.length) return <>{run}<Empty>{run ? tr('No other changes in the directory.') : tr('No changes in this chat yet.')}</Empty></>;
     return (
         <div className="stack">
             {run}
-            <div className="note">Since the chat started ({c.data.baseline?.slice(0, 8) ?? '…'}), {c.data.files.length} files changed in the directory</div>
+            <div className="note">{tr('Since the chat started (')}{c.data.baseline?.slice(0, 8) ?? '…'}), {c.data.files.length} {tr('files changed in the directory')}</div>
             <ul className="row-list">
                 {c.data.files.map((f) => (
                     <li key={f.path}><span className="mono">{f.status === 'A' ? '+' : f.status === 'D' ? '-' : 'M'} {f.path}</span></li>
                 ))}
             </ul>
-            {c.data.truncated ? <div className="note">Too many changes; the list has been truncated.</div> : null}
+            {c.data.truncated ? <div className="note">{tr('Too many changes; the list has been truncated.')}</div> : null}
             <DiffView text={c.data.diff} />
         </div>
     );
