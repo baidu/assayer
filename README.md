@@ -40,9 +40,13 @@ The web console is where you talk to the analysis agent, follow runs, and config
 | ![Per-generation process and diff](docs/figures/console-evolver-process.png) | ![Artifact preview](docs/figures/console-artifact-preview.png) |
 | Per-generation process and diff | Artifact preview |
 
-![Evolution walkthrough](docs/figures/demo-evolution.gif)
+![Starting an evolution](docs/figures/demo-evolution-start.gif)
 
-*Walking through a finished evolution: results, per-generation process, configuration and artifacts.* An [MP4 version](docs/figures/demo-evolution.mp4) is available.
+*Starting an evolution from the chat: type the request, load the evolver, check the configuration and follow the run.* An [MP4 version](docs/figures/demo-evolution-start.mp4) is available.
+
+![After an evolution](docs/figures/demo-evolution-result.gif)
+
+*After an evolution: the final pick and why it was chosen, the results of every generation next to the seed, the deck it produced, the process and the configuration.* An [MP4 version](docs/figures/demo-evolution-result.mp4) is available.
 
 ![Task walkthrough](docs/figures/demo-task-flow.gif)
 
