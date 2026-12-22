@@ -1,13 +1,13 @@
 # Assayer
 
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
-[![arXiv](https://img.shields.io/badge/arXiv-XXXX.XXXXX-b31b1b.svg)](https://arxiv.org/abs/XXXX.XXXXX)
+[![Assayer on arXiv: 2612.28472](https://img.shields.io/badge/arXiv-2612.28472-b31b1b.svg)](https://arxiv.org/abs/2612.28472)
 
 **Assayer** is a runtime for evolving multi-agent systems. A procedure — a code-repair pipeline, a prompt optimizer, a slide editor — is written as a graph in the **iter** format. The runtime executes the graph step by step, records every external call, and lets an evolver derive new versions of it. The evolver, **Touchstone**, is itself an iter: the thing that modifies the system is a component of the system it modifies.
 
 ![Overview: a parent iter, the evolver iter that derives it, and the derived iter, all run by one runtime](docs/figures/overview.png)
 
-> Two papers describe this work: the format and the runtime (Assayer) and the evolution algorithm (Touchstone). Both are submitted to arXiv; the links will be filled in once they are announced. See [Citation](#citation).
+> The [Assayer paper](https://arxiv.org/abs/2612.28472) describes the iter format and runtime. The Touchstone paper describes the evolution algorithm. See [Citation](#citation) for both BibTeX entries.
 
 ## What is in the box
 
@@ -156,11 +156,11 @@ docs/                     format, runtime, evolver, datasets
 
 ## Citation
 
-If you use this repository, cite one of the two papers below, whichever is closer to what you use. Both are submitted to arXiv; the arXiv identifiers and links will be added here once the papers are announced.
+Please cite the paper that describes the part of Assayer you use.
 
 **The format and the runtime (this repository)**
 
-Jiawen Song, Yinxia Hong, and Zhengxin Luo. *Assayer: A Self-Applicable Graph Format for Evolving Multi-Agent Systems*. arXiv preprint, 2026.
+Jiawen Song, Yinxia Hong, and Zhengxin Luo. *Assayer: A Self-Applicable Graph Format for Evolving Multi-Agent Systems*. [arXiv:2612.28472](https://arxiv.org/abs/2612.28472), 2026.
 
 **The evolution algorithm**
 
@@ -171,7 +171,10 @@ Jiawen Song, Yinxia Hong, and Zhengxin Luo. *Touchstone: An Objective-Agnostic E
   title         = {Assayer: A Self-Applicable Graph Format for Evolving Multi-Agent Systems},
   author        = {Song, Jiawen and Hong, Yinxia and Luo, Zhengxin},
   year          = {2026},
-  howpublished  = {arXiv preprint}
+  eprint        = {2612.28472},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.SE},
+  url           = {https://arxiv.org/abs/2612.28472}
 }
 
 @misc{touchstone2026,
